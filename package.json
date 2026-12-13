@@ -34,5 +34,21 @@
     "typescript": "~5.9.3",
     "vitest": "^3.2.7"
   },
-  "license": "ISC"
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/erykxarnok/scaling-fortnight.git"
+  },
+  "bugs": {
+    "url": "https://github.com/erykxarnok/scaling-fortnight/issues"
+  },
+  "homepage": "https://github.com/erykxarnok/scaling-fortnight#readme",
+  "keywords": [
+    "apify-actor",
+    "crawlee",
+    "cheerio",
+    "seo-audit",
+    "website-audit",
+    "lead-generation"
+  ]
 }
