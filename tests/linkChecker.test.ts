@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { checkLink, checkLinks, type LinkFetcher, networkErrorToStatus, selectLinksToCheck } from '../src/analyzers/linkChecker.js';
+import { RobotsBlockedError } from '../src/crawl/robots.js';
 
 const netError = (code: string): Error => Object.assign(new Error(code), { code });
 
@@ -116,5 +117,21 @@ describe('checkLinks', () => {
             { url: 'https://a.com/dead1', status: 404, foundOnPage: 'https://a.com/' },
             { url: 'https://a.com/dead2', status: 404, foundOnPage: 'https://a.com/' },
         ]);
+    });
+});
+
+describe('links that robots.txt forbids', () => {
+    it('are neither checked nor reported as broken; they are counted as skipped', async () => {
+        const fetcher: LinkFetcher = async (url) => {
+            if (url.includes('/forbidden')) {
+                throw new RobotsBlockedError({ url, allowed: false, reason: 'disallowed', detail: 'robots.txt disallows this URL' });
+            }
+            return { status: 200, headers: {} };
+        };
+        const links = [
+            { url: 'https://a.test/ok', foundOnPage: 'https://a.test/', internal: true },
+            { url: 'https://a.test/forbidden', foundOnPage: 'https://a.test/', internal: true },
+        ];
+        expect(await checkLinks(links, { maxLinks: 10, timeoutMs: 1000, fetcher })).toEqual({ brokenLinks: [], checkedCount: 1, skippedByRobots: 1 });
     });
 });

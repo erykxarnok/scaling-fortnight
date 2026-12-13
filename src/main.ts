@@ -90,6 +90,15 @@ async function main(): Promise<void> {
             `${input.checkBrokenLinks ? `up to ${input.maxLinksToCheckPerSite} link checks` : 'no link checks'}, concurrency ${input.maxConcurrency}.`,
     );
 
+    log.info(
+        input.respectRobotsTxt
+            ? `robots.txt is enforced for every request (product token WebsiteOpportunityFinder). User-Agent: ${input.userAgent}`
+            : `robots.txt is NOT enforced for this run (respectRobotsTxt is false). User-Agent: ${input.userAgent}`,
+    );
+    if (!input.respectRobotsTxt) {
+        log.warning('respectRobotsTxt is false: pages that robots.txt disallows will be requested. Rows record robotsStatus = not-enforced.');
+    }
+
     const analyzer = new SiteAnalyzer({
         maxPagesPerSite: input.maxPagesPerSite,
         checkBrokenLinks: input.checkBrokenLinks,
@@ -97,6 +106,8 @@ async function main(): Promise<void> {
         requestTimeoutSecs: input.requestTimeoutSecs,
         maxConcurrency: input.maxConcurrency,
         businessMode: input.businessMode,
+        respectRobotsTxt: input.respectRobotsTxt,
+        userAgent: input.userAgent,
         proxyConfiguration,
     });
     analyzer.start();

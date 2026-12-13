@@ -66,6 +66,11 @@ const SITES = {
         '/robots.txt': { body: 'User-agent: *\nAllow: /\n', headers: { 'content-type': 'text/plain' } },
         '/sitemap.xml': { body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>http://acmeplumbing.com/</loc></url></urlset>', headers: { 'content-type': 'application/xml' } },
     },
+    // Robots-blocked site: the Actor must not request its homepage at all.
+    'robots-blocked.example.com': {
+        '/robots.txt': { body: 'User-agent: *\nDisallow: /\n', headers: { 'content-type': 'text/plain' } },
+        '/': { body: '<html><body>Must never be requested</body></html>' },
+    },
     'down-hvac.com': { '/': { status: 503, body: 'Service Unavailable' } },
     'guarded-dental.com': { '/': { status: 403, body: 'Forbidden' } },
 };
@@ -79,7 +84,7 @@ const server = createServer((req, res) => {
         res.writeHead(400).end();
         return;
     }
-    requests.push({ method: req.method, url: url.toString() });
+    requests.push({ method: req.method, url: url.toString(), userAgent: req.headers['user-agent'] });
     const site = SITES[url.hostname];
     if (!site) {
         res.writeHead(502, { 'content-type': 'text/plain' }).end('unknown upstream host');
@@ -103,6 +108,7 @@ const websites = [
     'http://acmeplumbing.com',
     'http://down-hvac.com',
     'http://guarded-dental.com',
+    'http://robots-blocked.example.com',
     'http://www.info.cern.ch/', // duplicate host of info.cern.ch (www. ignored)
     'not a url',
 ];
@@ -158,11 +164,15 @@ if (ppeBudget) {
     check(charges.length === rows.length, `charged ${charges.length} events for ${rows.length} rows`);
 } else {
     const by = Object.fromEntries(rows.map((r) => [r.domain, r]));
-    check(rows.length === 5, `expected 5 rows (duplicate + invalid input skipped), got ${rows.length}`);
+    check(rows.length === 6, `expected 6 rows (duplicate + invalid input skipped), got ${rows.length}`);
+    const identified = requests.filter((r) => r.userAgent !== undefined);
+    check(identified.length === requests.length && identified.every((r) => r.userAgent.startsWith('WebsiteOpportunityFinder/')), 'not every request carried the identifying User-Agent');
+    check(requests.filter((r) => r.url.includes('robots-blocked.example.com') && !r.url.endsWith('/robots.txt')).length === 0, 'the robots-blocked homepage was requested');
+    check(by['robots-blocked.example.com']?.robotsStatus === 'blocked' && by['robots-blocked.example.com']?.opportunityScore === 0, 'robots-blocked site not reported as blocked');
     const cern = by['info.cern.ch'];
     check(cern && cern.analyzedPages.every((u) => new URL(u).hostname === 'info.cern.ch'), 'info.cern.ch crawled another host');
     check(cern && cern.detectedPlatform === 'Custom/Unknown' && cern.copyrightYear === null, 'info.cern.ch inherited CMS/copyright from another host');
-    check(requests.filter((r) => /\/\/(home\.cern|blog\.cern\.ch|cern\.ch)\//.test(r.url)).every((r) => r.method === 'HEAD'), 'another CERN host was crawled with GET');
+    check(requests.filter((r) => /\/\/(home\.cern|blog\.cern\.ch|cern\.ch)\//.test(r.url) && !r.url.endsWith('/robots.txt')).every((r) => r.method === 'HEAD'), 'another CERN host was crawled with GET');
     const rich = by['lonestarplumbing.com'];
     check(rich && rich.businessName === 'Lone Star Plumbing Co.', 'rich site: businessName');
     check(rich && rich.contactEmails.startsWith('service@lonestarplumbing.com') && !/example\.com|sentry|2x\.png/.test(rich.contactEmails), 'rich site: emails');

@@ -103,6 +103,30 @@ function collectIssues(s: SiteSignals, mode: BusinessMode): IssueDraft[] {
         if (draft.points > 0) issues.push(draft);
     };
 
+    if (s.robotsStatus === 'blocked') {
+        issues.push({
+            code: 'ROBOTS_BLOCKED',
+            severity: 'info',
+            title: 'Homepage disallowed by robots.txt',
+            evidence: s.errorMessage ?? 'robots.txt disallows automated access to the homepage',
+            points: 0,
+            phrase: 'homepage disallowed by robots.txt',
+        });
+        return issues;
+    }
+
+    if (s.robotsStatus === 'unreachable') {
+        issues.push({
+            code: 'ROBOTS_UNREACHABLE',
+            severity: 'info',
+            title: 'robots.txt could not be fetched',
+            evidence: s.errorMessage ?? 'robots.txt could not be fetched, so the site was not crawled',
+            points: 0,
+            phrase: 'robots.txt could not be fetched',
+        });
+        return issues;
+    }
+
     if (s.accessBlocked) {
         issues.push({
             code: 'ACCESS_BLOCKED',
@@ -415,6 +439,10 @@ function leadAngle(codes: ReadonlySet<IssueCode>, mode: BusinessMode): string {
 
 /** Builds the one-sentence, fact-only pitch summary from the scored issues. */
 export function buildPitchSummary(issues: readonly IssueDraft[], tier: PriorityTier, pagesAnalyzed: number, mode: BusinessMode = 'local-service'): string {
+    const robots = issues.find((i) => i.code === 'ROBOTS_BLOCKED' || i.code === 'ROBOTS_UNREACHABLE');
+    if (robots?.code === 'ROBOTS_BLOCKED') return 'Not audited: robots.txt disallows automated access to the homepage; ask the site owner or review manually.';
+    if (robots) return 'Not audited: robots.txt could not be fetched (server error or timeout), so the site was skipped to respect robots.txt; retry later.';
+
     const blocked = issues.find((i) => i.code === 'ACCESS_BLOCKED');
     if (blocked) return `Could not audit: ${blocked.phrase}; review manually or retry with a residential proxy.`;
 

@@ -1,110 +1,112 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { adPixelsInGtmContainer, fetchSiteFiles, isHtmlDocument, isSitemapXml, parseRobotsTxt, type TextFetcher, type TextResponse } from '../src/analyzers/siteFiles.js';
+import { adPixelsInGtmContainer, fetchSiteFiles, isSitemapXml, type TextFetcher } from '../src/analyzers/siteFiles.js';
+import { RobotsRegistry } from '../src/crawl/robots.js';
+import { createTextFetcher } from '../src/utils/http.js';
+import { type MockSite, type MockWeb, startMockWeb } from './mockWeb.js';
 
-type Route = Partial<TextResponse> | Error | { delayMs: number; then: Partial<TextResponse> };
+const txt = (body: string) => ({ status: 200, headers: { 'content-type': 'text/plain' }, body });
+const xml = (body: string) => ({ status: 200, headers: { 'content-type': 'application/xml' }, body });
+const GTM_CONTAINER = '"function":"__awct","vtp_conversionId":"123456789"';
 
-function fakeFetcher(routes: Record<string, Route>): TextFetcher & { calls: Array<{ url: string; at: number }> } {
-    const calls: Array<{ url: string; at: number }> = [];
-    const started = Date.now();
-    const fn = (async (url: string) => {
-        calls.push({ url, at: Date.now() - started });
-        const route = routes[url];
-        if (!route) return { status: 404, headers: { 'content-type': 'text/html' }, body: '<html>Not found</html>', url };
-        if (route instanceof Error) throw route;
-        const value = 'delayMs' in route ? (await new Promise((r) => setTimeout(r, route.delayMs)), route.then) : route;
-        return { status: 200, headers: {}, body: '', url, ...value };
-    }) as unknown as TextFetcher & { calls: Array<{ url: string; at: number }> };
-    fn.calls = calls;
-    return fn;
-}
+describe('side fetches against a real HTTP server', () => {
+    let web: MockWeb;
+    /** The GTM container is always requested over https; the mock speaks plain http, so rewrite that one prefix. */
+    let fetch: TextFetcher;
 
-const ORIGIN = 'https://acme.com';
-const txt = (body: string): Partial<TextResponse> => ({ status: 200, headers: { 'content-type': 'text/plain' }, body });
-const xml = (body: string): Partial<TextResponse> => ({ status: 200, headers: { 'content-type': 'application/xml' }, body });
-
-describe('robots.txt parsing', () => {
-    it('reads Sitemap directives (absolute and relative) and ignores comments', () => {
-        const robots = parseRobotsTxt(
-            ['# hello', 'User-agent: *', 'Disallow: /wp-admin/', 'Allow: /wp-admin/admin-ajax.php', '', 'Sitemap: https://acme.com/sitemap_index.xml', 'sitemap: /news-sitemap.xml # news'].join('\n'),
-            'https://acme.com/robots.txt',
-        );
-        expect(robots).toEqual({ sitemaps: ['https://acme.com/sitemap_index.xml', 'https://acme.com/news-sitemap.xml'], blocksAll: false });
-    });
-
-    it('detects a site that blocks all crawlers, but not when only one bot is blocked', () => {
-        expect(parseRobotsTxt('User-agent: *\nDisallow: /', 'https://a.com/robots.txt').blocksAll).toBe(true);
-        expect(parseRobotsTxt('User-agent: BadBot\nDisallow: /\n\nUser-agent: *\nDisallow:', 'https://a.com/robots.txt').blocksAll).toBe(false);
-        expect(parseRobotsTxt('User-agent: *\nDisallow: /\nAllow: /public/', 'https://a.com/robots.txt').blocksAll).toBe(false);
-        expect(parseRobotsTxt('User-agent: Googlebot\nUser-agent: *\nDisallow: /', 'https://a.com/robots.txt').blocksAll).toBe(true);
-    });
-
-    it('recognizes sitemaps and HTML soft-404 pages', () => {
-        expect(isSitemapXml('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://a.com/</loc></url></urlset>')).toBe(true);
-        expect(isSitemapXml('<sitemapindex><sitemap><loc>x</loc></sitemap></sitemapindex>')).toBe(true);
-        expect(isSitemapXml('<!DOCTYPE html><html><body>Page not found</body></html>')).toBe(false);
-        expect(isHtmlDocument({ body: '<!doctype html><html></html>', headers: {} })).toBe(true);
-        expect(isHtmlDocument({ body: 'User-agent: *', headers: { 'content-type': 'text/html; charset=utf-8' } })).toBe(true);
-        expect(isHtmlDocument({ body: 'User-agent: *', headers: { 'content-type': 'text/plain' } })).toBe(false);
-    });
-});
-
-describe('fetchSiteFiles', () => {
-    it('counts a Sitemap: directive in robots.txt as a sitemap even when /sitemap.xml is missing', async () => {
-        const fetcher = fakeFetcher({ [`${ORIGIN}/robots.txt`]: txt('User-agent: *\nDisallow:\nSitemap: https://acme.com/sitemap_index.xml') });
-        const result = await fetchSiteFiles(ORIGIN, fetcher, { timeoutMs: 5_000 });
-        expect(result).toMatchObject({ hasRobotsTxt: true, hasSitemapXml: true, sitemapUrl: 'https://acme.com/sitemap_index.xml', robotsBlocksAll: false, gtmInspected: false });
-    });
-
-    it('validates /sitemap.xml content and reports the final URL after redirects', async () => {
-        const fetcher = fakeFetcher({
-            [`${ORIGIN}/robots.txt`]: txt('User-agent: *\nAllow: /'),
-            [`${ORIGIN}/sitemap.xml`]: { ...xml('<?xml version="1.0"?><sitemapindex></sitemapindex>'), url: `${ORIGIN}/wp-sitemap.xml` },
-        });
-        expect(await fetchSiteFiles(ORIGIN, fetcher, { timeoutMs: 5_000 })).toMatchObject({ hasRobotsTxt: true, hasSitemapXml: true, sitemapUrl: `${ORIGIN}/wp-sitemap.xml` });
-    });
-
-    it('reports both missing when they 404 or are HTML soft-404s', async () => {
-        const fetcher = fakeFetcher({ [`${ORIGIN}/sitemap.xml`]: { status: 200, headers: { 'content-type': 'text/html' }, body: '<!DOCTYPE html><html><body>Home</body></html>' } });
-        expect(await fetchSiteFiles(ORIGIN, fetcher, { timeoutMs: 5_000 })).toMatchObject({ hasRobotsTxt: false, hasSitemapXml: false, sitemapUrl: null, robotsBlocksAll: false });
-    });
-
-    it('returns null (unknown) on timeouts, network errors and bot-protection statuses, never false', async () => {
-        const fetcher = fakeFetcher({
-            [`${ORIGIN}/robots.txt`]: Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' }),
-            [`${ORIGIN}/sitemap.xml`]: { status: 403, headers: {}, body: 'Forbidden' },
-        });
-        expect(await fetchSiteFiles(ORIGIN, fetcher, { timeoutMs: 5_000 })).toMatchObject({ hasRobotsTxt: null, hasSitemapXml: null, robotsBlocksAll: null });
-    });
-
-    it('fetches robots.txt, sitemap.xml and the GTM container concurrently', async () => {
-        // Concurrency is checked structurally, not by wall-clock time: every response waits until all three
-        // requests are in flight. A sequential implementation never releases them, and the guard below fails
-        // the test. The result therefore does not depend on how fast or how loaded the machine is.
-        const responses: Record<string, Partial<TextResponse>> = {
-            [`${ORIGIN}/robots.txt`]: txt('User-agent: *\nDisallow:'),
-            [`${ORIGIN}/sitemap.xml`]: xml('<urlset></urlset>'),
-            'https://www.googletagmanager.com/gtm.js?id=GTM-ABC1234': { status: 200, body: '"function":"__awct","vtp_conversionId":"123456789"' },
+    beforeAll(async () => {
+        const sites: Record<string, MockSite> = {
+            'files-ok.test': { '/robots.txt': txt('User-agent: *\nDisallow:\nSitemap: http://files-ok.test/sitemap_index.xml\n') },
+            'files-redirect.test': {
+                '/robots.txt': txt('User-agent: *\nDisallow:\n'),
+                '/sitemap.xml': { status: 301, headers: { location: '/wp-sitemap.xml' } },
+                '/wp-sitemap.xml': xml('<?xml version="1.0"?><urlset></urlset>'),
+            },
+            'files-missing.test': { '/sitemap.xml': { status: 200, headers: { 'content-type': 'text/html' }, body: '<!DOCTYPE html><html><body>Home</body></html>' } },
+            'files-forbidden.test': { '/robots.txt': { status: 403, body: 'Forbidden' } },
+            'files-down.test': { '/robots.txt': { status: 503, body: 'Service Unavailable' } },
+            'files-root-blocked.test': { '/robots.txt': txt('User-agent: *\nDisallow: /\n') },
+            'files-bot-only.test': { '/robots.txt': txt('User-agent: BadBot\nDisallow: /\n\nUser-agent: *\nDisallow:\n') },
+            'files-concurrent.test': {
+                '/robots.txt': txt('User-agent: *\nDisallow:\n'),
+                '/sitemap.xml': xml('<urlset></urlset>'),
+            },
+            'www.googletagmanager.com': { '/gtm.js?id=GTM-ABC1234': { status: 200, headers: { 'content-type': 'application/javascript' }, body: GTM_CONTAINER } },
         };
-        let started = 0;
-        let allStarted!: () => void;
-        const barrier = new Promise<void>((resolve) => {
-            allStarted = resolve;
+        web = await startMockWeb(sites);
+        const proxied = createTextFetcher(() => Promise.resolve(web.proxyUrl));
+        fetch = (url, options) => proxied(url.replace('https://www.googletagmanager.com/', 'http://www.googletagmanager.com/'), options);
+    });
+
+    afterAll(async () => {
+        await web.close();
+    });
+
+    const run = (host: string, gtmId: string | null = null) =>
+        fetchSiteFiles(`http://${host}`, { fetch, robots: new RobotsRegistry({ fetch, enforce: true, timeoutMs: 5_000 }) }, { timeoutMs: 5_000, gtmId });
+
+    it('counts a Sitemap: directive as a sitemap even when /sitemap.xml is missing', async () => {
+        expect(await run('files-ok.test')).toMatchObject({
+            hasRobotsTxt: true,
+            hasSitemapXml: true,
+            sitemapUrl: 'http://files-ok.test/sitemap_index.xml',
+            robotsBlocksAll: false,
+            robotsSitemaps: ['http://files-ok.test/sitemap_index.xml'],
+            gtmInspected: false,
         });
-        const fetcher = (async (url: string) => {
+    });
+
+    it('follows a sitemap redirect and reports the final URL', async () => {
+        expect(await run('files-redirect.test')).toMatchObject({ hasRobotsTxt: true, hasSitemapXml: true, sitemapUrl: 'http://files-redirect.test/wp-sitemap.xml' });
+    });
+
+    it('reports both as missing when robots.txt is absent and the sitemap is an HTML soft 404', async () => {
+        expect(await run('files-missing.test')).toMatchObject({ hasRobotsTxt: false, hasSitemapXml: false, sitemapUrl: null, robotsBlocksAll: false });
+    });
+
+    it('reports unknown (null), never false, when robots.txt is forbidden or its server is down', async () => {
+        for (const host of ['files-forbidden.test', 'files-down.test']) {
+            expect(await run(host), host).toMatchObject({ hasRobotsTxt: null, hasSitemapXml: null, robotsBlocksAll: null });
+        }
+    });
+
+    it('robotsBlocksAll is true when the homepage is disallowed for every crawler', async () => {
+        expect(await run('files-root-blocked.test')).toMatchObject({ hasRobotsTxt: true, robotsBlocksAll: true });
+    });
+
+    it('robotsBlocksAll is false when only a specific bot is blocked', async () => {
+        expect(await run('files-bot-only.test')).toMatchObject({ hasRobotsTxt: true, robotsBlocksAll: false });
+    });
+
+    it('fetches sitemap.xml and the GTM container concurrently, after robots.txt', async () => {
+        // Structural check, not a timing check. The sitemap and GTM requests may only start once robots.txt has
+        // been read (they must pass its rules), and then they must overlap. Each waits for the other to start,
+        // so a sequential implementation can never finish. The guard turns that into a failure, not a hang.
+        const proxied = createTextFetcher(() => Promise.resolve(web.proxyUrl));
+        let started = 0;
+        let releaseBoth!: () => void;
+        const barrier = new Promise<void>((resolve) => {
+            releaseBoth = resolve;
+        });
+        const barrierFetch: TextFetcher = (url, options) => {
+            const side = url.endsWith('/sitemap.xml') || url.includes('gtm.js');
+            const rewritten = url.replace('https://www.googletagmanager.com/', 'http://www.googletagmanager.com/');
+            if (!side) return proxied(rewritten, options);
             started++;
-            if (started === 3) allStarted();
-            await barrier;
-            return { status: 404, headers: {}, body: '', url, ...responses[url] };
-        }) as unknown as TextFetcher;
+            if (started === 2) releaseBoth();
+            return barrier.then(() => proxied(rewritten, options));
+        };
 
         let guard!: NodeJS.Timeout;
         const notConcurrent = new Promise<never>((_, reject) => {
-            guard = setTimeout(() => reject(new Error('the three side fetches never overlapped')), 10_000);
+            guard = setTimeout(() => reject(new Error('the sitemap and GTM requests never overlapped')), 10_000);
         });
         try {
-            const result = await Promise.race([fetchSiteFiles(ORIGIN, fetcher, { timeoutMs: 5_000, gtmId: 'GTM-ABC1234' }), notConcurrent]);
-            expect(started).toBe(3);
+            const result = await Promise.race([
+                fetchSiteFiles('http://files-concurrent.test', { fetch: barrierFetch, robots: new RobotsRegistry({ fetch: barrierFetch, enforce: true, timeoutMs: 5_000 }) }, { timeoutMs: 5_000, gtmId: 'GTM-ABC1234' }),
+                notConcurrent,
+            ]);
+            expect(started).toBe(2);
             expect(result).toMatchObject({ hasRobotsTxt: true, hasSitemapXml: true, gtmContainerId: 'GTM-ABC1234', gtmInspected: true, gtmAdPixels: ['Google Ads'] });
         } finally {
             clearTimeout(guard);
@@ -112,7 +114,13 @@ describe('fetchSiteFiles', () => {
     });
 });
 
-describe('GTM container scanning', () => {
+describe('sitemap and GTM helpers', () => {
+    it('recognizes sitemaps and rejects HTML soft-404 pages', () => {
+        expect(isSitemapXml('<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://a.com/</loc></url></urlset>')).toBe(true);
+        expect(isSitemapXml('<sitemapindex><sitemap><loc>x</loc></sitemap></sitemapindex>')).toBe(true);
+        expect(isSitemapXml('<!DOCTYPE html><html><body>Page not found</body></html>')).toBe(false);
+    });
+
     it('finds ad pixels configured inside a JSON-escaped GTM container', () => {
         const container = [
             '{"resource":{"tags":[{"function":"__awct","vtp_conversionId":"987654321"},',

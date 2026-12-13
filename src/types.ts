@@ -22,11 +22,19 @@ export type BusinessMode = 'local-service' | 'ecommerce' | 'b2b-saas' | 'general
 
 export const BUSINESS_MODES: readonly BusinessMode[] = ['local-service', 'ecommerce', 'b2b-saas', 'general'];
 
+/**
+ * What robots.txt allowed for a site. `blocked` and `unreachable` sites are reported but not audited.
+ * `host-unreachable` means the host itself did not answer (DNS, refused connection or TLS failure).
+ */
+export type RobotsStatus = 'allowed' | 'blocked' | 'unreachable' | 'host-unreachable' | 'not-enforced';
+
 /** Raw Actor input as received from Apify (all fields optional, validated later). */
 export interface RawInput {
     websites?: unknown;
     startUrls?: unknown;
     businessMode?: unknown;
+    respectRobotsTxt?: unknown;
+    userAgent?: unknown;
     maxPagesPerSite?: unknown;
     checkBrokenLinks?: unknown;
     maxLinksToCheckPerSite?: unknown;
@@ -40,6 +48,10 @@ export interface Input {
     websites: string[];
     startUrls: StartUrlSource[];
     businessMode: BusinessMode;
+    /** Enforce robots.txt for every request. */
+    respectRobotsTxt: boolean;
+    /** User-Agent header sent to websites. */
+    userAgent: string;
     maxPagesPerSite: number;
     checkBrokenLinks: boolean;
     maxLinksToCheckPerSite: number;
@@ -81,6 +93,8 @@ export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info';
 export type IssueCode =
     | 'SITE_UNREACHABLE'
     | 'ACCESS_BLOCKED'
+    | 'ROBOTS_BLOCKED'
+    | 'ROBOTS_UNREACHABLE'
     | 'WASTED_AD_SPEND'
     | 'NO_HTTPS'
     | 'NO_MOBILE_VIEWPORT'
@@ -277,6 +291,9 @@ export interface SiteSignals {
     hasSitemapXml: boolean | null;
     sitemapUrl: string | null;
     robotsBlocksAll: boolean | null;
+    robotsStatus: RobotsStatus;
+    pagesSkippedByRobots: number;
+    linksSkippedByRobots: number;
     imagesTotal: number;
     imagesMissingAlt: number;
     hasAnalytics: boolean;
@@ -370,6 +387,9 @@ export interface DatasetOutput {
     hasSitemapXml: boolean | null;
     sitemapUrl: string | null;
     robotsBlocksAll: boolean | null;
+    robotsStatus: RobotsStatus;
+    pagesSkippedByRobots: number;
+    linksSkippedByRobots: number;
     imagesTotal: number;
     imagesMissingAlt: number;
     hasAnalytics: boolean;

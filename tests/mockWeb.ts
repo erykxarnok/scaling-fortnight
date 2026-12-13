@@ -18,7 +18,8 @@ export type MockSite = Record<string, MockRoute>;
 
 export interface MockWeb {
     proxyUrl: string;
-    requests: Array<{ method: string; url: string }>;
+    /** Every request the mock received, with the User-Agent header it carried. */
+    requests: Array<{ method: string; url: string; userAgent: string | undefined }>;
     close(): Promise<void>;
 }
 
@@ -32,7 +33,7 @@ export async function startMockWeb(sites: Record<string, MockSite>): Promise<Moc
             res.writeHead(400).end();
             return;
         }
-        requests.push({ method: req.method ?? 'GET', url: url.toString() });
+        requests.push({ method: req.method ?? 'GET', url: url.toString(), userAgent: req.headers['user-agent'] });
         const site = sites[url.hostname];
         if (!site) {
             res.writeHead(502, { 'content-type': 'text/plain' }).end('unknown upstream host');

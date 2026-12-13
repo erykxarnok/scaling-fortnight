@@ -355,6 +355,24 @@
                 "items": {
                     "type": "string"
                 }
+            },
+            "robotsStatus": {
+                "type": "string",
+                "enum": [
+                    "allowed",
+                    "blocked",
+                    "unreachable",
+                    "host-unreachable",
+                    "not-enforced"
+                ]
+            },
+            "pagesSkippedByRobots": {
+                "type": "integer",
+                "minimum": 0
+            },
+            "linksSkippedByRobots": {
+                "type": "integer",
+                "minimum": 0
             }
         },
         "required": [
@@ -538,6 +556,7 @@
             "transformation": {
                 "fields": [
                     "domain",
+                    "robotsStatus",
                     "isReachable",
                     "httpStatus",
                     "usesHttps",
@@ -553,7 +572,9 @@
                     "brokenLinksCount",
                     "outdatedCopyright",
                     "copyrightYear",
-                    "detectedPlatform"
+                    "detectedPlatform",
+                    "pagesSkippedByRobots",
+                    "linksSkippedByRobots"
                 ]
             },
             "display": {
@@ -626,6 +647,18 @@
                     "detectedPlatform": {
                         "label": "Platform",
                         "format": "text"
+                    },
+                    "robotsStatus": {
+                        "label": "robots.txt status",
+                        "format": "text"
+                    },
+                    "pagesSkippedByRobots": {
+                        "label": "Pages skipped (robots)",
+                        "format": "number"
+                    },
+                    "linksSkippedByRobots": {
+                        "label": "Links skipped (robots)",
+                        "format": "number"
                     }
                 }
             }

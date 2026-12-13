@@ -218,7 +218,8 @@ describe('SiteAnalyzer through a virtual-host proxy (real hostnames)', () => {
         // Other hosts were at most link-checked (HEAD), never crawled (GET).
         const foreign = web.requests.filter((r) => /\/\/(home\.cern|blog\.cern\.ch|cern\.ch)\//.test(r.url));
         expect(foreign.length).toBeGreaterThan(0);
-        expect(foreign.every((r) => r.method === 'HEAD')).toBe(true);
+        // robots.txt is read (GET) before any link check on another host; the page-like requests must be HEAD only.
+        expect(foreign.filter((r) => !r.url.endsWith('/robots.txt')).every((r) => r.method === 'HEAD')).toBe(true);
         expect(schemaErrors(row)).toEqual([]);
     });
 
