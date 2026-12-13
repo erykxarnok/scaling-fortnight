@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { ProxyConfiguration } from 'crawlee';
+import { ProxyConfiguration } from '@crawlee/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { SiteAnalyzer } from '../src/analyzers/siteAnalyzer.js';

@@ -19,9 +19,11 @@
     "dry-run": "node scripts/dry-run.mjs"
   },
   "dependencies": {
+    "@crawlee/cheerio": "^3.18.2",
+    "@crawlee/core": "^3.18.2",
+    "@crawlee/utils": "^3.18.2",
     "apify": "^3.8.0",
     "cheerio": "^1.2.0",
-    "crawlee": "^3.18.2",
     "domhandler": "^5.0.3",
     "got-scraping": "^4.2.2",
     "libphonenumber-js": "^1.13.17",

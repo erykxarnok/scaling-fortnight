@@ -11,7 +11,8 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 
 import * as cheerio from 'cheerio';
-import { CheerioCrawler, type CheerioCrawlingContext, log, Logger, LogLevel, type ProxyConfiguration } from 'crawlee';
+import { CheerioCrawler, type CheerioCrawlingContext } from '@crawlee/cheerio';
+import { log, Logger, LogLevel, type ProxyConfiguration } from '@crawlee/core';
 import type { CountryCode } from 'libphonenumber-js/max';
 
 import type { BrokenLink, BusinessMode, DatasetOutput, PageCategory, PageKind, PageSignals, SiteFilesResult, SiteTarget } from '../types.js';

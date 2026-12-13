@@ -7,7 +7,7 @@
  * would be exceeded, and every already-paid row is kept.
  */
 import { Actor, log } from 'apify';
-import { type ProxyConfiguration, RequestList } from 'crawlee';
+import { type ProxyConfiguration, RequestList } from '@crawlee/core';
 
 import { SiteAnalyzer } from './analyzers/siteAnalyzer.js';
 import { parseInput, wantsProxy } from './input.js';
