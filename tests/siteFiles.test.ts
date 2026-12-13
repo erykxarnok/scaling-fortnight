@@ -77,20 +77,38 @@ describe('fetchSiteFiles', () => {
         expect(await fetchSiteFiles(ORIGIN, fetcher, { timeoutMs: 5_000 })).toMatchObject({ hasRobotsTxt: null, hasSitemapXml: null, robotsBlocksAll: null });
     });
 
-    it('fetches robots.txt, sitemap.xml and the GTM container in parallel', async () => {
-        const slow = (then: Partial<TextResponse>): Route => ({ delayMs: 150, then });
-        const fetcher = fakeFetcher({
-            [`${ORIGIN}/robots.txt`]: slow(txt('User-agent: *\nDisallow:')),
-            [`${ORIGIN}/sitemap.xml`]: slow(xml('<urlset></urlset>')),
-            'https://www.googletagmanager.com/gtm.js?id=GTM-ABC1234': slow({ status: 200, body: '"function":"__awct","vtp_conversionId":"123456789"' }),
+    it('fetches robots.txt, sitemap.xml and the GTM container concurrently', async () => {
+        // Concurrency is checked structurally, not by wall-clock time: every response waits until all three
+        // requests are in flight. A sequential implementation never releases them, and the guard below fails
+        // the test. The result therefore does not depend on how fast or how loaded the machine is.
+        const responses: Record<string, Partial<TextResponse>> = {
+            [`${ORIGIN}/robots.txt`]: txt('User-agent: *\nDisallow:'),
+            [`${ORIGIN}/sitemap.xml`]: xml('<urlset></urlset>'),
+            'https://www.googletagmanager.com/gtm.js?id=GTM-ABC1234': { status: 200, body: '"function":"__awct","vtp_conversionId":"123456789"' },
+        };
+        let started = 0;
+        let allStarted!: () => void;
+        const barrier = new Promise<void>((resolve) => {
+            allStarted = resolve;
         });
-        const t0 = Date.now();
-        const result = await fetchSiteFiles(ORIGIN, fetcher, { timeoutMs: 5_000, gtmId: 'GTM-ABC1234' });
-        const elapsed = Date.now() - t0;
-        expect(fetcher.calls).toHaveLength(3);
-        expect(Math.max(...fetcher.calls.map((c) => c.at))).toBeLessThan(50); // all three started immediately
-        expect(elapsed).toBeLessThan(400); // ~150 ms, not 450 ms
-        expect(result).toMatchObject({ hasRobotsTxt: true, hasSitemapXml: true, gtmContainerId: 'GTM-ABC1234', gtmInspected: true, gtmAdPixels: ['Google Ads'] });
+        const fetcher = (async (url: string) => {
+            started++;
+            if (started === 3) allStarted();
+            await barrier;
+            return { status: 404, headers: {}, body: '', url, ...responses[url] };
+        }) as unknown as TextFetcher;
+
+        let guard!: NodeJS.Timeout;
+        const notConcurrent = new Promise<never>((_, reject) => {
+            guard = setTimeout(() => reject(new Error('the three side fetches never overlapped')), 10_000);
+        });
+        try {
+            const result = await Promise.race([fetchSiteFiles(ORIGIN, fetcher, { timeoutMs: 5_000, gtmId: 'GTM-ABC1234' }), notConcurrent]);
+            expect(started).toBe(3);
+            expect(result).toMatchObject({ hasRobotsTxt: true, hasSitemapXml: true, gtmContainerId: 'GTM-ABC1234', gtmInspected: true, gtmAdPixels: ['Google Ads'] });
+        } finally {
+            clearTimeout(guard);
+        }
     });
 });
 
