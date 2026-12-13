@@ -1,0 +1,8 @@
+# Default owner for everything. Replace or extend with teams once the project has more maintainers.
+* @erykxarnok
+
+# Crawling behaviour and the security gate need a deliberate review.
+/src/crawl/ @erykxarnok
+/scripts/audit-prod.ts @erykxarnok
+/security/ @erykxarnok
+/.github/ @erykxarnok

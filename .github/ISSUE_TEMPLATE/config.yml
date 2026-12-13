@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/erykxarnok/scaling-fortnight/security/advisories/new
+    about: Do not open a public issue for security problems. See SECURITY.md.
+  - name: Questions and ideas
+    url: https://github.com/erykxarnok/scaling-fortnight/discussions
+    about: Ask how to use the Actor, or discuss a new feature before opening an issue.

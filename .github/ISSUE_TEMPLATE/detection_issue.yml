@@ -1,0 +1,63 @@
+name: Detection problem
+description: A signal was detected wrongly (false positive) or missed (false negative)
+labels: [detection-accuracy]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Detection questions are about **observable markup and headers only**. Please help us reproduce the problem with a public page.
+        Do **not** paste personal data. Redact emails, phone numbers and names before posting.
+
+  - type: input
+    id: url
+    attributes:
+      label: Public URL where the problem occurs
+      description: A public page. Leave it blank if the site is private or you cannot share it.
+      placeholder: https://example.com/contact
+    validations:
+      required: false
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem?
+      options:
+        - False positive (something was detected that is not there)
+        - False negative (something is there and was not detected)
+        - Wrong value (for example the wrong platform, business name or category)
+    validations:
+      required: true
+
+  - type: input
+    id: signal
+    attributes:
+      label: Which signal or field?
+      description: For example hasContactForm, formProviders, chatProviders, detectedPlatform, adPixels.
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Minimal HTML evidence
+      description: The smallest HTML snippet that shows the signal (script tags, form markup or header names). Redacted, and without page copy.
+      render: html
+    validations:
+      required: false
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should the Actor report?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I removed personal data from the snippet and the URL.
+          required: true
+        - label: I understand that a fixture or test will be added for this case.
+          required: true

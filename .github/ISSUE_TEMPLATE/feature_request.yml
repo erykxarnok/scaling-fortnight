@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest a capability or a new signal
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the job you are trying to do. Keep it to observable website signals, which is what the Actor is for.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+    validations:
+      required: true
+
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Constraints to keep in mind
+      description: The Actor is HTTP-only (no headless browsers), stays within a 512 MB to 1 GB memory budget, and must never fabricate findings.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: The request does not require headless browsers or fabricated findings.
+          required: true
