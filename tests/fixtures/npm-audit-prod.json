@@ -1,0 +1,470 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "@crawlee/basic": {
+      "name": "@crawlee/basic",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "@crawlee/core",
+        "@crawlee/utils"
+      ],
+      "effects": [
+        "@crawlee/http"
+      ],
+      "range": "*",
+      "nodes": [
+        "node_modules/@crawlee/basic"
+      ],
+      "fixAvailable": false
+    },
+    "@crawlee/cheerio": {
+      "name": "@crawlee/cheerio",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@crawlee/http",
+        "@crawlee/utils",
+        "cheerio"
+      ],
+      "effects": [],
+      "range": "*",
+      "nodes": [
+        "node_modules/@crawlee/cheerio"
+      ],
+      "fixAvailable": false
+    },
+    "@crawlee/core": {
+      "name": "@crawlee/core",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "@crawlee/utils",
+        "minimatch"
+      ],
+      "effects": [
+        "@crawlee/basic",
+        "@crawlee/http",
+        "apify"
+      ],
+      "range": "*",
+      "nodes": [
+        "node_modules/@crawlee/core"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "@crawlee/http": {
+      "name": "@crawlee/http",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "@crawlee/basic",
+        "@crawlee/core",
+        "@crawlee/utils",
+        "cheerio"
+      ],
+      "effects": [
+        "@crawlee/cheerio"
+      ],
+      "range": ">=3.2.3-beta.0",
+      "nodes": [
+        "node_modules/@crawlee/http"
+      ],
+      "fixAvailable": false
+    },
+    "@crawlee/utils": {
+      "name": "@crawlee/utils",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "cheerio"
+      ],
+      "effects": [
+        "@crawlee/basic",
+        "@crawlee/cheerio",
+        "@crawlee/core",
+        "@crawlee/http",
+        "apify"
+      ],
+      "range": "*",
+      "nodes": [
+        "node_modules/@crawlee/utils"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "apify": {
+      "name": "apify",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        "@crawlee/core",
+        "@crawlee/utils",
+        "apify-client"
+      ],
+      "effects": [],
+      "range": "0.22.0-beta.0 - 0.22.0-beta.3 || >=2.3.3-beta.0",
+      "nodes": [
+        "node_modules/apify"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "apify-client": {
+      "name": "apify-client",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        "proxy-agent"
+      ],
+      "effects": [
+        "apify"
+      ],
+      "range": "2.20.1-beta.0 - 3.0.0-rc.2",
+      "nodes": [
+        "node_modules/apify-client"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "basic-ftp": {
+      "name": "basic-ftp",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1240853,
+          "name": "basic-ftp",
+          "dependency": "basic-ftp",
+          "title": "basic-ftp: Quadratic-time CPU denial of service in Client.list() Unix directory-listing parser (RE_LINE backtracking)",
+          "url": "https://github.com/advisories/GHSA-c475-qrg2-pj4r",
+          "severity": "high",
+          "cwe": [
+            "CWE-1333"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": "<=6.2.0"
+        },
+        {
+          "source": 1246355,
+          "name": "basic-ftp",
+          "dependency": "basic-ftp",
+          "title": "basic-ftp: Uncaught TypeError in MLSD directory-listing parser via __proto__ fact name causes DoS in Client.list()",
+          "url": "https://github.com/advisories/GHSA-5pm8-86m8-9m6r",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-248",
+            "CWE-1321"
+          ],
+          "cvss": {
+            "score": 5.3,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+          },
+          "range": "<=6.2.3"
+        },
+        {
+          "source": 1246367,
+          "name": "basic-ftp",
+          "dependency": "basic-ftp",
+          "title": "basic-ftp: Uncaught exception crashes the Node.js process when a password (or resumed-download path) contains CR/LF",
+          "url": "https://github.com/advisories/GHSA-r4jh-29pc-gfqr",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-248",
+            "CWE-755"
+          ],
+          "cvss": {
+            "score": 5.9,
+            "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          "range": "<=6.2.2"
+        }
+      ],
+      "effects": [
+        "get-uri"
+      ],
+      "range": "<=6.2.3",
+      "nodes": [
+        "node_modules/basic-ftp"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "cheerio": {
+      "name": "cheerio",
+      "severity": "moderate",
+      "isDirect": true,
+      "via": [
+        "cheerio-select"
+      ],
+      "effects": [
+        "@crawlee/cheerio",
+        "@crawlee/http",
+        "@crawlee/utils"
+      ],
+      "range": ">=1.0.0-rc.1",
+      "nodes": [
+        "node_modules/@crawlee/cheerio/node_modules/cheerio",
+        "node_modules/@crawlee/http/node_modules/cheerio",
+        "node_modules/@crawlee/utils/node_modules/cheerio",
+        "node_modules/cheerio"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "cheerio-select": {
+      "name": "cheerio-select",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "css-select",
+        "css-what"
+      ],
+      "effects": [
+        "cheerio"
+      ],
+      "range": ">=1.0.0",
+      "nodes": [
+        "node_modules/cheerio-select"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "css-select": {
+      "name": "css-select",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        "css-what"
+      ],
+      "effects": [],
+      "range": "2.1.0 - 6.0.0",
+      "nodes": [
+        "node_modules/css-select"
+      ],
+      "fixAvailable": true
+    },
+    "css-what": {
+      "name": "css-what",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1252497,
+          "name": "css-what",
+          "dependency": "css-what",
+          "title": "css-what accepts and re-emits raw CSS structural delimiters in selectors (scope-escape / CSS injection in consumers)",
+          "url": "https://github.com/advisories/GHSA-4x64-245j-54h4",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-116"
+          ],
+          "cvss": {
+            "score": 5.3,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N"
+          },
+          "range": ">=3.0.0 <8.1.0"
+        },
+        {
+          "source": 1252498,
+          "name": "css-what",
+          "dependency": "css-what",
+          "title": "css-what: Deeply nested selectors overflow the parser call stack",
+          "url": "https://github.com/advisories/GHSA-2xp8-p559-r942",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-674"
+          ],
+          "cvss": {
+            "score": 5.3,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+          },
+          "range": ">=2.0.0 <8.1.0"
+        },
+        {
+          "source": 1252499,
+          "name": "css-what",
+          "dependency": "css-what",
+          "title": "css-what: Serializing deeply nested selector ASTs exhausts the call stack",
+          "url": "https://github.com/advisories/GHSA-9j36-46c5-8qff",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-674"
+          ],
+          "cvss": {
+            "score": 5.3,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+          },
+          "range": ">=3.0.0 <8.1.0"
+        }
+      ],
+      "effects": [
+        "cheerio-select",
+        "css-select"
+      ],
+      "range": "2.0.0 - 8.0.0",
+      "nodes": [
+        "node_modules/css-what"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "get-uri": {
+      "name": "get-uri",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        "basic-ftp"
+      ],
+      "effects": [
+        "pac-proxy-agent"
+      ],
+      "range": "5.0.0 - 8.0.1",
+      "nodes": [
+        "node_modules/get-uri"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "minimatch": {
+      "name": "minimatch",
+      "severity": "moderate",
+      "isDirect": false,
+      "via": [
+        {
+          "source": 1244623,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch has potential denial of service via globparts amplification",
+          "url": "https://github.com/advisories/GHSA-g3hv-75wg-m249",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-405"
+          ],
+          "cvss": {
+            "score": 0,
+            "vectorString": null
+          },
+          "range": ">=7.0.0 <11.0.1"
+        },
+        {
+          "source": 1251034,
+          "name": "minimatch",
+          "dependency": "minimatch",
+          "title": "minimatch: minimatch.escape() output matches more or less than the literal input",
+          "url": "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+          "severity": "moderate",
+          "cwe": [
+            "CWE-116"
+          ],
+          "cvss": {
+            "score": 5.4,
+            "vectorString": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:L/A:N"
+          },
+          "range": ">=7.4.0 <=11.0.7"
+        }
+      ],
+      "effects": [
+        "@crawlee/core"
+      ],
+      "range": "7.0.0 - 11.0.7",
+      "nodes": [
+        "node_modules/minimatch"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "pac-proxy-agent": {
+      "name": "pac-proxy-agent",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        "get-uri"
+      ],
+      "effects": [
+        "proxy-agent"
+      ],
+      "range": "6.0.0 - 9.1.0",
+      "nodes": [
+        "node_modules/pac-proxy-agent"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    },
+    "proxy-agent": {
+      "name": "proxy-agent",
+      "severity": "high",
+      "isDirect": false,
+      "via": [
+        "pac-proxy-agent"
+      ],
+      "effects": [
+        "apify-client"
+      ],
+      "range": "6.0.0 - 8.0.2",
+      "nodes": [
+        "node_modules/proxy-agent"
+      ],
+      "fixAvailable": {
+        "name": "apify",
+        "version": "4.0.0",
+        "isSemVerMajor": true
+      }
+    }
+  },
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 10,
+      "high": 6,
+      "critical": 0,
+      "total": 16
+    },
+    "dependencies": {
+      "prod": 207,
+      "dev": 133,
+      "optional": 83,
+      "peer": 29,
+      "peerOptional": 0,
+      "total": 340
+    }
+  }
+}

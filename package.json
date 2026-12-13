@@ -16,7 +16,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dry-run": "node scripts/dry-run.mjs"
+    "dry-run": "node scripts/dry-run.mjs",
+    "audit:prod": "tsx scripts/audit-prod.ts",
+    "check": "npm run typecheck && npm run build && npm test && npm run dry-run"
   },
   "dependencies": {
     "@crawlee/cheerio": "^3.18.2",
