@@ -59,7 +59,9 @@ describe('SiteAnalyzer (end-to-end on local servers)', () => {
             '/home': { status: 200, body: fixture('outdated-site.html') },
         });
 
-        analyzer = new SiteAnalyzer({ maxPagesPerSite: 5, checkBrokenLinks: true, maxLinksToCheckPerSite: 20, requestTimeoutSecs: 5, maxConcurrency: 5, now: NOW });
+        // These sites are real servers on 127.0.0.1, reached directly, so the private-network guard is opted out here.
+        // tests/networkGuard.e2e.test.ts covers the guard itself.
+        analyzer = new SiteAnalyzer({ maxPagesPerSite: 5, checkBrokenLinks: true, maxLinksToCheckPerSite: 20, requestTimeoutSecs: 5, maxConcurrency: 5, now: NOW, allowPrivateNetworks: true });
         analyzer.start();
     });
 

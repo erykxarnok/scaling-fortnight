@@ -1,5 +1,6 @@
 import { getDomain, parse as parseDomain } from 'tldts';
 
+import { isPrivateTarget } from '../crawl/networkGuard.js';
 import type { CandidatePage, PageCategory, SiteTarget } from '../types.js';
 
 /** Extensions that are never HTML pages worth inspecting. */
@@ -148,16 +149,22 @@ export function dedupeKey(target: SiteTarget): string {
 /**
  * Normalizes a list of raw inputs and deduplicates by host (first occurrence wins).
  */
-export function normalizeAndDedupe(rawUrls: readonly string[]): { targets: SiteTarget[]; invalid: string[]; duplicates: string[] } {
+export function normalizeAndDedupe(rawUrls: readonly string[]): { targets: SiteTarget[]; invalid: string[]; duplicates: string[]; privateAddresses: string[] } {
     const targets: SiteTarget[] = [];
     const invalid: string[] = [];
     const duplicates: string[] = [];
+    // Loopback, private, link-local (cloud metadata) and reserved IP literals are never crawled or charged.
+    const privateAddresses: string[] = [];
     const seen = new Set<string>();
 
     for (const raw of rawUrls) {
         const target = normalizeWebsite(raw);
         if (!target) {
             if (typeof raw === 'string' && raw.trim()) invalid.push(raw.trim());
+            continue;
+        }
+        if (isPrivateTarget(target.startUrl)) {
+            privateAddresses.push(target.inputUrl);
             continue;
         }
         const key = dedupeKey(target);
@@ -168,7 +175,7 @@ export function normalizeAndDedupe(rawUrls: readonly string[]): { targets: SiteT
         seen.add(key);
         targets.push(target);
     }
-    return { targets, invalid, duplicates };
+    return { targets, invalid, duplicates, privateAddresses };
 }
 
 /**

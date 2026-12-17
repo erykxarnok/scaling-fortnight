@@ -1,3 +1,5 @@
+import { isPrivateNetworkError, PRIVATE_NETWORK_REASON } from '../crawl/networkGuard.js';
+
 /**
  * Turns low-level network errors into short, human-readable reasons. Shared by the crawler and the robots.txt
  * checks so that every part of the Actor reports the same wording for the same failure.
@@ -5,6 +7,10 @@
 
 /** Turns low-level network errors into a short, human-readable reason. */
 export function describeError(error: unknown): string {
+    if (isPrivateNetworkError(error)) {
+        const text = String((error as { message?: string })?.message ?? '');
+        return text.slice(text.indexOf(PRIVATE_NETWORK_REASON)).split('\n')[0]!;
+    }
     const err = error as { code?: string; message?: string; cause?: { code?: string } } | undefined;
     const code = err?.code ?? err?.cause?.code ?? '';
     const message = String(err?.message ?? error ?? 'Unknown error')
@@ -35,7 +41,12 @@ export function describeError(error: unknown): string {
  * Timeouts and server errors are NOT host-unreachable: the server exists but did not answer properly.
  */
 export function isHostUnreachableReason(reason: string): boolean {
-    return reason.startsWith('DNS lookup') || reason.startsWith('Connection refused') || reason.startsWith('SSL');
+    return reason.startsWith('DNS lookup') || reason.startsWith('Connection refused') || reason.startsWith('SSL') || isPrivateNetworkReason(reason);
+}
+
+/** True when a reason says the request was refused because the host is a private or reserved address. */
+export function isPrivateNetworkReason(reason: string): boolean {
+    return reason.startsWith(PRIVATE_NETWORK_REASON);
 }
 
 /** True for a DNS failure reason (the domain does not resolve). */

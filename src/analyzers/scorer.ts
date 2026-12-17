@@ -103,6 +103,18 @@ function collectIssues(s: SiteSignals, mode: BusinessMode): IssueDraft[] {
         if (draft.points > 0) issues.push(draft);
     };
 
+    if (s.privateAddressBlocked) {
+        issues.push({
+            code: 'PRIVATE_ADDRESS',
+            severity: 'info',
+            title: 'Website is on a private or reserved network address',
+            evidence: s.errorMessage ?? 'The host resolves to a private or reserved network address, so it was not requested',
+            points: 0,
+            phrase: 'host is a private or reserved network address',
+        });
+        return issues;
+    }
+
     if (s.robotsStatus === 'blocked') {
         issues.push({
             code: 'ROBOTS_BLOCKED',
@@ -439,6 +451,9 @@ function leadAngle(codes: ReadonlySet<IssueCode>, mode: BusinessMode): string {
 
 /** Builds the one-sentence, fact-only pitch summary from the scored issues. */
 export function buildPitchSummary(issues: readonly IssueDraft[], tier: PriorityTier, pagesAnalyzed: number, mode: BusinessMode = 'local-service'): string {
+    if (issues.some((i) => i.code === 'PRIVATE_ADDRESS')) {
+        return 'Not audited: the website resolves to a private or reserved network address, which the Actor never requests.';
+    }
     const robots = issues.find((i) => i.code === 'ROBOTS_BLOCKED' || i.code === 'ROBOTS_UNREACHABLE');
     if (robots?.code === 'ROBOTS_BLOCKED') return 'Not audited: robots.txt disallows automated access to the homepage; ask the site owner or review manually.';
     if (robots) return 'Not audited: robots.txt could not be fetched (server error or timeout), so the site was skipped to respect robots.txt; retry later.';

@@ -95,6 +95,7 @@ export type IssueCode =
     | 'ACCESS_BLOCKED'
     | 'ROBOTS_BLOCKED'
     | 'ROBOTS_UNREACHABLE'
+    | 'PRIVATE_ADDRESS'
     | 'WASTED_AD_SPEND'
     | 'NO_HTTPS'
     | 'NO_MOBILE_VIEWPORT'
@@ -243,6 +244,8 @@ export interface SiteSignals {
     isReachable: boolean;
     /** True if the homepage answered but refused automated access (401/403/429). */
     accessBlocked: boolean;
+    /** The homepage was refused because its host is a private or reserved network address (never requested). */
+    privateAddressBlocked?: boolean;
     httpStatus: number | null;
     finalUrl: string | null;
     hostname: string;

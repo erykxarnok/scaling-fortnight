@@ -168,6 +168,8 @@ export function unreachableSignals(input: {
     responseTimeMs: number | null;
     httpsFallbackReason: string | null;
     robotsStatus: RobotsStatus;
+    /** The homepage was refused because its host is a private or reserved network address. */
+    privateAddress?: boolean;
 }): SiteSignals {
     const url = input.finalUrl ?? input.target.startUrl;
     let hostname = input.target.hostname;
@@ -179,6 +181,7 @@ export function unreachableSignals(input: {
     return {
         isReachable: false,
         accessBlocked: input.blocked,
+        privateAddressBlocked: input.privateAddress ?? false,
         httpStatus: input.status,
         finalUrl: input.finalUrl,
         hostname,

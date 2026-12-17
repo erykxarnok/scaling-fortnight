@@ -51,9 +51,14 @@ async function main(): Promise<void> {
 
     const input = parseInput(await Actor.getInput<RawInput>());
     const rawUrls = await collectRawUrls(input);
-    const { targets, invalid, duplicates } = normalizeAndDedupe(rawUrls);
+    const { targets, invalid, duplicates, privateAddresses } = normalizeAndDedupe(rawUrls);
 
     if (invalid.length > 0) log.warning(`Skipping ${invalid.length} invalid URL(s): ${invalid.slice(0, 10).join(', ')}${invalid.length > 10 ? ' ...' : ''}`);
+    if (privateAddresses.length > 0) {
+        log.warning(
+            `Skipping ${privateAddresses.length} private or reserved network address(es), which are never requested: ${privateAddresses.slice(0, 10).join(', ')}${privateAddresses.length > 10 ? ' ...' : ''}`,
+        );
+    }
     if (duplicates.length > 0) log.info(`Skipping ${duplicates.length} duplicate host(s): ${duplicates.slice(0, 10).join(', ')}${duplicates.length > 10 ? ' ...' : ''}`);
 
     if (targets.length === 0) {

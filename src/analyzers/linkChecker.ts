@@ -8,6 +8,8 @@
  */
 import { gotScraping } from 'got-scraping';
 
+import { DEFAULT_NETWORK_GUARD, guardedClientOptions, type NetworkGuard } from '../crawl/networkGuard.js';
+
 import { RobotsBlockedError } from '../crawl/robots.js';
 import type { BrokenLink, BrokenLinkStatus } from '../types.js';
 import { canonicalizeUrl, getRootDomain } from '../utils/url.js';
@@ -188,9 +190,11 @@ export async function checkLinks(links: readonly LinkToCheck[], options: LinkChe
  * Redirects are NOT followed here: the caller checks robots.txt for each hop (see fetchFollowingRedirects).
  * Only response headers are awaited; the body stream is destroyed immediately to save bandwidth.
  */
-export function createGotFetcher(getProxyUrl?: () => Promise<string | undefined>, userAgent?: string): LinkFetcher {
+export function createGotFetcher(getProxyUrl?: () => Promise<string | undefined>, userAgent?: string, guard: NetworkGuard | null = DEFAULT_NETWORK_GUARD): LinkFetcher {
     return async (url, method, timeoutMs) => {
+        guard?.assertTarget(url);
         const proxyUrl = getProxyUrl ? await getProxyUrl() : undefined;
+        const guarded = guard && !proxyUrl ? guardedClientOptions(guard) : {};
         return new Promise<FetchOutcome>((resolve, reject) => {
             let settled = false;
             const hardTimeout = setTimeout(() => {
@@ -210,6 +214,7 @@ export function createGotFetcher(getProxyUrl?: () => Promise<string | undefined>
                 retry: { limit: 0 },
                 https: { rejectUnauthorized: false },
                 ...(userAgent ? { headers: { 'user-agent': userAgent } } : {}),
+                ...guarded,
             });
 
             stream.once('response', (response: { statusCode: number; headers: FetchOutcome['headers'] }) => {

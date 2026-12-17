@@ -109,6 +109,9 @@ const websites = [
     'http://down-hvac.com',
     'http://guarded-dental.com',
     'http://robots-blocked.example.com',
+    // Private and reserved addresses: skipped at input, never requested, never charged.
+    'http://169.254.169.254/latest/meta-data/',
+    '127.0.0.1:8080',
     'http://www.info.cern.ch/', // duplicate host of info.cern.ch (www. ignored)
     'not a url',
 ];
@@ -164,7 +167,8 @@ if (ppeBudget) {
     check(charges.length === rows.length, `charged ${charges.length} events for ${rows.length} rows`);
 } else {
     const by = Object.fromEntries(rows.map((r) => [r.domain, r]));
-    check(rows.length === 6, `expected 6 rows (duplicate + invalid input skipped), got ${rows.length}`);
+    check(rows.length === 6, `expected 6 rows (duplicate, invalid and private inputs skipped), got ${rows.length}`);
+    check(!requests.some((r) => /\/\/(169\.254\.169\.254|127\.0\.0\.1)[:/]/.test(r.url)), 'a private address was requested');
     const identified = requests.filter((r) => r.userAgent !== undefined);
     check(identified.length === requests.length && identified.every((r) => r.userAgent.startsWith('WebsiteOpportunityFinder/')), 'not every request carried the identifying User-Agent');
     check(requests.filter((r) => r.url.includes('robots-blocked.example.com') && !r.url.endsWith('/robots.txt')).length === 0, 'the robots-blocked homepage was requested');

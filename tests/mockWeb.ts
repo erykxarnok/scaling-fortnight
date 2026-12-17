@@ -1,7 +1,7 @@
 /**
  * A tiny forward HTTP proxy that serves fixture sites by hostname, so end-to-end tests can crawl
  * realistic hosts (info.cern.ch, home.cern, blog.cern.ch...) without DNS or internet access.
- * Unknown hosts answer 502 (like a dead upstream); CONNECT (HTTPS) is refused.
+ * Unknown hosts answer 502 (like a dead upstream); CONNECT (HTTPS) is recorded, then refused.
  */
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -47,7 +47,8 @@ export async function startMockWeb(sites: Record<string, MockSite>): Promise<Moc
         if (route.delayMs) setTimeout(send, route.delayMs);
         else send();
     });
-    server.on('connect', (_req, socket) => {
+    server.on('connect', (req, socket) => {
+        requests.push({ method: 'CONNECT', url: `https://${req.url ?? ''}/`, userAgent: req.headers['user-agent'] });
         socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

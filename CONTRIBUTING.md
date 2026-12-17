@@ -48,6 +48,10 @@ A detector is a fingerprint in `src/analyzers/signatures.ts` or a check in `src/
 
 These changes need a maintainer review (see `CODEOWNERS`). Each one needs a test that shows the behaviour on a real local HTTP server, for example a disallowed URL that is never requested. Do not add a flag that disables robots.txt by default, and do not hide the robots status from the output.
 
+### Adding a new way to make requests
+
+Every outbound request must go through the private-network guard (`src/crawl/networkGuard.ts`): call `assertTarget(url)` before each request and each redirect hop, and use `guardedClientOptions(guard)` when no proxy is used. Add a test on real sockets that shows a private target gets zero connections, with a control that shows the same request connects when the guard is off.
+
 ### Changing the dataset or the input schema
 
 If you add or rename a column, update `.actor/dataset_schema.json`, the Console views that reference it, and the README output table. The dataset schema test fails when they disagree.

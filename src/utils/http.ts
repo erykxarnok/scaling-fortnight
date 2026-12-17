@@ -7,6 +7,8 @@
  */
 import { gotScraping } from 'got-scraping';
 
+import { DEFAULT_NETWORK_GUARD, guardedClientOptions, type NetworkGuard } from '../crawl/networkGuard.js';
+
 export type Headers = Record<string, string | string[] | undefined>;
 
 export interface TextResponse {
@@ -74,10 +76,14 @@ export async function fetchFollowingRedirects<R extends { status: number; header
 /**
  * Default text fetcher (got-scraping: proxy-aware, realistic TLS and header profile, hard timeout, byte cap).
  * Sends the configured User-Agent header. Redirects are NOT followed: see fetchFollowingRedirects.
+ * `guard` refuses private and reserved addresses (see networkGuard.ts). Pass `null` only for trusted local networks.
  */
-export function createTextFetcher(getProxyUrl?: () => Promise<string | undefined>, userAgent?: string): TextFetcher {
+export function createTextFetcher(getProxyUrl?: () => Promise<string | undefined>, userAgent?: string, guard: NetworkGuard | null = DEFAULT_NETWORK_GUARD): TextFetcher {
     return async (url, { timeoutMs, maxBytes }) => {
+        guard?.assertTarget(url);
         const proxyUrl = getProxyUrl ? await getProxyUrl() : undefined;
+        // A proxy resolves hostnames in its own network. Without one, every lookup goes through the guard.
+        const guarded = guard && !proxyUrl ? guardedClientOptions(guard) : {};
         return new Promise<TextResponse>((resolve, reject) => {
             const chunks: Buffer[] = [];
             let size = 0;
@@ -94,6 +100,7 @@ export function createTextFetcher(getProxyUrl?: () => Promise<string | undefined
                 retry: { limit: 0 },
                 https: { rejectUnauthorized: false },
                 ...(userAgent ? { headers: { 'user-agent': userAgent } } : {}),
+                ...guarded,
             });
 
             const finish = (): void => {

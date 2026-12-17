@@ -46,6 +46,7 @@ These are the targets the maintainers aim for. They are not contractual.
 - the Docker image built from this repository
 - the security gate in `scripts/audit-prod.ts` and its exceptions in `security/audit-exceptions.json`
 - anything that makes the Actor request URLs it was not asked to request, or that bypasses its robots.txt handling
+- anything that makes the Actor connect to a loopback, private, link-local or other reserved address, or otherwise bypasses the private-network guard in `src/crawl/networkGuard.ts` (except name resolution done by a proxy the operator configured, which is documented)
 
 **Out of scope**
 

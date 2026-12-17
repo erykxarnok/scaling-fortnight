@@ -103,7 +103,19 @@ The Actor is designed to be a polite crawler that announces who it is. Both beha
 * **Status handling follows RFC 9309 section 2.3.1.** A 404 or 410 means there are no restrictions, and so does any other 4xx such as 401 or 403, where the site's own response then decides. A 429 is treated as a server problem, which is stricter than the RFC. robots.txt is read once per host per run.
 * **The User-Agent identifies the crawler.** The default is `WebsiteOpportunityFinder/2.0 (+https://github.com/erykxarnok/scaling-fortnight)`. Set `userAgent` to a value with a URL or contact address you control. It is sanitized to printable ASCII. Changing it does not change which robots.txt rules apply, because those always use the product token.
 * **Turning enforcement off** (`respectRobotsTxt: false`) audits disallowed sites anyway. Every row then records `robotsStatus = not-enforced`, and the run logs a warning. Use it only for sites you own or are permitted to audit.
+* **Private networks are never requested.** See [Network safety](#network-safety-private-addresses).
 * **Not implemented yet:** `Crawl-delay` is not honoured. Request volume is bounded per site and by `maxConcurrency`. See Limitations for the browser-like headers that remain.
+
+### Network safety: private addresses
+
+The Actor only requests public internet addresses. That matters because the URLs it fetches come from its input and from the pages it reads, and a hostile page could otherwise point it at internal services.
+
+* **Input.** Loopback, private, link-local (including the cloud metadata address `169.254.169.254`) and other reserved IP addresses, and `localhost` names, are skipped with a warning. They are never requested and never charged. Encoded forms such as `http://2130706433/` (decimal) or `http://[::ffff:127.0.0.1]/` are recognized.
+* **Every request.** The same check runs before each request: pages, every redirect hop, broken-link checks, robots.txt, `sitemap.xml` and the tag manager container. A redirect or a link to a private address is never followed.
+* **DNS, at connection time (no proxy).** Every address a hostname resolves to is checked when the connection is opened, including for the TLS protocol negotiation that precedes https requests. A name that resolves to a private address, or that changes its answer between lookups (DNS rebinding), is refused before a socket is opened. If any address in the answer is private, the name is refused.
+* **With a proxy**, the proxy resolves hostnames in its own network, so only the IP-literal and `localhost` checks apply. Names that resolve to private addresses are then the proxy's responsibility.
+
+A website whose hostname resolves to a private address gets a row with the issue `PRIVATE_ADDRESS`, a score of **0** and the pitch "Not audited". It is charged like other not-audited rows. The blocked ranges are listed in `src/crawl/networkGuard.ts`, and include IPv4 and IPv6 private, loopback, link-local, carrier-grade NAT, documentation, benchmarking, multicast and reserved ranges, plus IPv4 addresses embedded in IPv6 (mapped, NAT64 and 6to4).
 
 Every row records what robots.txt decided, in `robotsStatus`:
 
@@ -169,7 +181,7 @@ The issue's evidence names the pixels and the gaps.
 | 40–69 | **Medium** |
 | 0–39 | **Low** |
 
-**Unknowns are never scored.** A `robots.txt` or `sitemap.xml` that timed out or was blocked is reported as `null`, not `false`. Unreachable sites score +35 for that finding only. Sites that block bots (homepage returns 401, 403 or 429) are labeled `ACCESS_BLOCKED` and scored **0**; they are never reported as down. Sites that robots.txt forbids, or whose robots.txt cannot be fetched, are labeled `ROBOTS_BLOCKED` or `ROBOTS_UNREACHABLE`, are not audited, and score **0**.
+**Unknowns are never scored.** A `robots.txt` or `sitemap.xml` that timed out or was blocked is reported as `null`, not `false`. Unreachable sites score +35 for that finding only. Sites that block bots (homepage returns 401, 403 or 429) are labeled `ACCESS_BLOCKED` and scored **0**; they are never reported as down. Sites that robots.txt forbids, or whose robots.txt cannot be fetched, are labeled `ROBOTS_BLOCKED` or `ROBOTS_UNREACHABLE`, are not audited, and score **0**. Sites on private or reserved addresses are labeled `PRIVATE_ADDRESS`, are not audited, and score **0**.
 
 ### Recommended services
 
@@ -359,7 +371,8 @@ Sites that robots.txt disallows, or whose robots.txt cannot be fetched, are retu
 
 ## Limitations (please read)
 
-* **Private network addresses are not blocked yet (open issue).** The input validator accepts IPv4 addresses such as `127.0.0.1`, `10.x.x.x`, `192.168.x.x` and the cloud metadata address `169.254.169.254`. DNS names that resolve to such addresses are not checked either. robots.txt does not protect internal services. **Do not run the Actor where it could reach your internal network until this is fixed.** Reports are welcome through SECURITY.md.
+* **Private networks behind a proxy.** With a proxy, hostnames are resolved by the proxy, so a name that resolves to a private address in the proxy's network is not refused by the Actor (IP literals and `localhost` still are). Without a proxy, every resolved address is checked. See Network safety.
+* **Auditing an intranet is not supported.** Private addresses are always refused. There is no input to allow them.
 * **Browser-like headers remain.** The HTTP client still sends browser-like secondary headers and a browser-like TLS profile alongside the identifying User-Agent. The User-Agent is what identifies the crawler.
 * **Crawl-delay is not honoured.** See Crawler etiquette.
 * **No JavaScript execution.** Everything is read from server-rendered HTML and HTTP headers. Forms, chat bubbles, booking widgets and pixels that a site injects only with client-side JavaScript may be missed. Rows where this is likely carry a note in `analysisNotes`.
@@ -423,6 +436,7 @@ src/types.ts                   strict interfaces (Input, PageSignals, SiteSignal
 src/utils/url.ts               normalization, exact-host scope, priority page selection
 src/crawl/identity.ts          the User-Agent and the robots.txt product token
 src/crawl/robots.ts            robots.txt policy: RFC 9309 states, one fetch per origin, request gate
+src/crawl/networkGuard.ts      private-network guard: blocked ranges, target check, guarded DNS lookup
 src/utils/http.ts              one-request GET with proxy and User-Agent; redirect chains walked hop by hop
 src/utils/errors.ts            shared, human-readable network error reasons
 src/analyzers/signatures.ts    platform / tech / chat / booking / form / analytics / ad-pixel fingerprints
@@ -463,7 +477,7 @@ Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Contri
 
 ## Security
 
-See [SECURITY.md](SECURITY.md) for how to report a vulnerability privately. The open issue about private network addresses is described under Limitations.
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability privately. The private-network protection is described under [Network safety](#network-safety-private-addresses).
 
 ## Contributing
 

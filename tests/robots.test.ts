@@ -70,7 +70,8 @@ describe('robots.txt registry against a real HTTP server', () => {
     });
 
     it('reports a host that refuses connections as host-unreachable, not as a robots failure', async () => {
-        const direct = new RobotsRegistry({ fetch: createTextFetcher(), enforce: true, timeoutMs: 5_000 });
+        // Guard off: this test is about a refused connection, and 127.0.0.1 would otherwise be refused before connecting.
+        const direct = new RobotsRegistry({ fetch: createTextFetcher(undefined, undefined, null), enforce: true, timeoutMs: 5_000 });
         const file = await direct.file('http://127.0.0.1:1');
         expect(file).toMatchObject({ state: 'host-unreachable', error: 'Connection refused' });
         expect(await direct.decide('http://127.0.0.1:1/anything')).toMatchObject({ allowed: true, reason: 'host-unreachable' });

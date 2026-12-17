@@ -21,7 +21,8 @@ import type { CountryCode } from 'libphonenumber-js/max';
 
 import { sanitizeUserAgent } from '../crawl/identity.js';
 import { RobotsRegistry, type RobotsVerdict } from '../crawl/robots.js';
-import { describeError, isDnsFailureReason } from '../utils/errors.js';
+import { describeError, isDnsFailureReason, isPrivateNetworkReason } from '../utils/errors.js';
+import { DEFAULT_NETWORK_GUARD, guardedClientOptions, type NetworkGuard } from '../crawl/networkGuard.js';
 import type { BrokenLink, BusinessMode, DatasetOutput, PageCategory, PageKind, PageSignals, RobotsStatus, SiteFilesResult, SiteTarget } from '../types.js';
 import { createTextFetcher, fetchFollowingRedirects, locationOf, MAX_REDIRECT_HOPS, type TextFetcher } from '../utils/http.js';
 import { canonicalizeUrl, getRootDomain, hostKey, isSameHost, selectCandidatePages } from '../utils/url.js';
@@ -58,6 +59,13 @@ export interface AnalyzerOptions {
     requestQueue?: RequestQueue;
     /** User-Agent header sent to websites; sanitized before use. */
     userAgent?: string;
+    /**
+     * Allow requests to loopback, private, link-local and other reserved addresses (default false). Not an Actor input:
+     * only for tests and trusted local networks. Never enable it where the Actor runs on shared infrastructure.
+     */
+    allowPrivateNetworks?: boolean;
+    /** Injectable for tests (for example to resolve names to chosen addresses). Ignored when allowPrivateNetworks is true. */
+    networkGuard?: NetworkGuard;
     /** Injectable for tests. */
     linkFetcher?: LinkFetcher;
     /** Injectable for tests. */
@@ -191,7 +199,7 @@ class LeanCheerioCrawler extends CheerioCrawler {
 
 function isNonRetryableNetworkError(error: unknown): boolean {
     const reason = describeError(error);
-    return isDnsFailureReason(reason) || reason.startsWith('SSL') || reason.startsWith('Connection refused') || reason.startsWith('Homepage is not HTML');
+    return isDnsFailureReason(reason) || reason.startsWith('SSL') || reason.startsWith('Connection refused') || reason.startsWith('Homepage is not HTML') || isPrivateNetworkReason(reason);
 }
 
 /** Resolves to the promise's value, or `null` if it does not settle within `ms`. */
@@ -227,6 +235,7 @@ export class SiteAnalyzer {
     private readonly runNonce = randomUUID().slice(0, 8);
     private readonly crawler: LeanCheerioCrawler;
     private readonly userAgent: string;
+    private readonly guard: NetworkGuard | null;
     private readonly robots: RobotsRegistry;
     private readonly linkFetcher: LinkFetcher;
     private readonly textFetcher: TextFetcher;
@@ -246,11 +255,12 @@ export class SiteAnalyzer {
 
         const proxy = options.proxyConfiguration;
         const proxyUrl = proxy ? async () => proxy.newUrl() : undefined;
-        this.textFetcher = options.textFetcher ?? createTextFetcher(proxyUrl, this.userAgent);
+        this.guard = options.allowPrivateNetworks ? null : (options.networkGuard ?? DEFAULT_NETWORK_GUARD);
+        this.textFetcher = options.textFetcher ?? createTextFetcher(proxyUrl, this.userAgent, this.guard);
         this.robots = new RobotsRegistry({ fetch: this.textFetcher, enforce: options.respectRobotsTxt ?? true, timeoutMs: this.sideTimeoutMs });
 
         // Each broken-link check walks its redirect chain one hop at a time, with the robots.txt gate on every hop.
-        const hopFetcher = options.linkFetcher ?? createGotFetcher(proxyUrl, this.userAgent);
+        const hopFetcher = options.linkFetcher ?? createGotFetcher(proxyUrl, this.userAgent, this.guard);
         this.linkFetcher = async (url, method, timeoutMs) => {
             const { response } = await fetchFollowingRedirects(
                 url,
@@ -282,6 +292,12 @@ export class SiteAnalyzer {
             preNavigationHooks: [
                 (context, gotOptions) => {
                     this.startTimes.set(context.request.uniqueKey, Date.now());
+                    // Private and reserved addresses are refused before any connection. Each redirect hop is a new
+                    // request, so it passes through this hook too.
+                    if (this.guard) {
+                        this.guard.assertTarget(context.request.url);
+                        if (!context.proxyInfo) Object.assign(gotOptions, guardedClientOptions(this.guard));
+                    }
                     // Redirects are checked hop by hop against robots.txt, so the client must not follow them itself.
                     gotOptions.followRedirect = false;
                     gotOptions.headers = { ...gotOptions.headers, 'user-agent': this.userAgent };
@@ -565,7 +581,10 @@ export class SiteAnalyzer {
             const url = new URL(request.url);
             const lastStatus = site.lastHomepageStatus;
 
-            if (lastStatus !== null && lastStatus >= 500) {
+            if (isPrivateNetworkReason(reason)) {
+                // Never retried over www or plain HTTP: those would resolve to the same refused address.
+                site.unreachable = { status: null, error: reason, blocked: false };
+            } else if (lastStatus !== null && lastStatus >= 500) {
                 site.unreachable = { status: lastStatus, error: `HTTP ${lastStatus}`, blocked: false };
             } else if (isDnsFailureReason(reason) && !site.triedWww) {
                 // Apex domain does not resolve; many small-business sites only exist on www.
@@ -633,6 +652,7 @@ export class SiteAnalyzer {
                 responseTimeMs: site.lastHomepageElapsed,
                 httpsFallbackReason: site.httpsFallbackReason,
                 robotsStatus,
+                privateAddress: !blocked && isPrivateNetworkReason(failure.error),
             });
             return buildDatasetRow(target, signals, scoreSite(signals, this.mode), this.now(), this.mode);
         }

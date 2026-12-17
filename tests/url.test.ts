@@ -78,8 +78,8 @@ describe('normalizeAndDedupe', () => {
     });
 
     it('treats different ports on the same IP as different sites', () => {
-        const { targets } = normalizeAndDedupe(['http://10.0.0.1:8080', 'http://10.0.0.1:9090/', 'http://10.0.0.1:8080/contact']);
-        expect(targets.map((t) => t.startUrl)).toEqual(['http://10.0.0.1:8080/', 'http://10.0.0.1:9090/']);
+        const { targets } = normalizeAndDedupe(['http://8.8.8.8:8080', 'http://8.8.8.8:9090/', 'http://8.8.8.8:8080/contact']);
+        expect(targets.map((t) => t.startUrl)).toEqual(['http://8.8.8.8:8080/', 'http://8.8.8.8:9090/']);
     });
 });
 
