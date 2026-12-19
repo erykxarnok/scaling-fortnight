@@ -26,7 +26,7 @@
     "@crawlee/utils": "^3.18.2",
     "apify": "^3.8.0",
     "cheerio": "^1.2.0",
-    "domhandler": "^5.0.3",
+    "domhandler": "^6.0.1",
     "got-scraping": "^4.2.2",
     "http2-wrapper": "^2.2.4",
     "libphonenumber-js": "^1.13.17",
