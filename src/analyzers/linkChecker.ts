@@ -8,6 +8,9 @@
  */
 import { gotScraping } from 'got-scraping';
 
+import { DEFAULT_NETWORK_GUARD, guardedClientOptions, type NetworkGuard } from '../crawl/networkGuard.js';
+
+import { RobotsBlockedError } from '../crawl/robots.js';
 import type { BrokenLink, BrokenLinkStatus } from '../types.js';
 import { canonicalizeUrl, getRootDomain } from '../utils/url.js';
 
@@ -34,7 +37,10 @@ export interface LinkCheckOptions {
 
 export interface LinkCheckResult {
     brokenLinks: BrokenLink[];
+    /** Links actually requested and classified. */
     checkedCount: number;
+    /** Links robots.txt forbids the checker to request. They are neither checked nor reported as broken. */
+    skippedByRobots: number;
 }
 
 /** Domains that routinely block or rate-limit automated requests; their responses prove nothing. */
@@ -132,6 +138,7 @@ export async function checkLink(url: string, fetcher: LinkFetcher, timeoutMs: nu
         head = await fetcher(url, 'HEAD', timeoutMs);
         if (head.status < 400) return null;
     } catch (error) {
+        if (error instanceof RobotsBlockedError) throw error;
         // DNS failures are definitive; anything else gets a GET retry.
         const status = networkErrorToStatus(error);
         if (status === 'DNS_FAILURE') return status;
@@ -143,6 +150,7 @@ export async function checkLink(url: string, fetcher: LinkFetcher, timeoutMs: nu
         if (isBotChallenge(get)) return null;
         return BROKEN_STATUS(get.status) ? get.status : null;
     } catch (error) {
+        if (error instanceof RobotsBlockedError) throw error;
         return networkErrorToStatus(error);
     }
 }
@@ -154,6 +162,7 @@ export async function checkLinks(links: readonly LinkToCheck[], options: LinkChe
     const brokenLinks: BrokenLink[] = [];
     let cursor = 0;
     let checkedCount = 0;
+    let skippedByRobots = 0;
 
     const worker = async (): Promise<void> => {
         while (cursor < queue.length) {
@@ -162,8 +171,9 @@ export async function checkLinks(links: readonly LinkToCheck[], options: LinkChe
                 const status = await checkLink(link.url, options.fetcher, options.timeoutMs);
                 checkedCount++;
                 if (status !== null) brokenLinks.push({ url: link.url, status, foundOnPage: link.foundOnPage });
-            } catch {
-                checkedCount++;
+            } catch (error) {
+                if (error instanceof RobotsBlockedError) skippedByRobots++;
+                else checkedCount++;
             }
         }
     };
@@ -172,16 +182,19 @@ export async function checkLinks(links: readonly LinkToCheck[], options: LinkChe
     // Preserve input order so output is deterministic regardless of network timing.
     const order = new Map(queue.map((l, i) => [l.url, i]));
     brokenLinks.sort((a, b) => (order.get(a.url) ?? 0) - (order.get(b.url) ?? 0));
-    return { brokenLinks, checkedCount };
+    return { brokenLinks, checkedCount, skippedByRobots };
 }
 
 /**
- * Default fetcher backed by got-scraping (realistic browser headers, optional proxy).
+ * Default single-request fetcher backed by got-scraping (optional proxy, configured User-Agent).
+ * Redirects are NOT followed here: the caller checks robots.txt for each hop (see fetchFollowingRedirects).
  * Only response headers are awaited; the body stream is destroyed immediately to save bandwidth.
  */
-export function createGotFetcher(getProxyUrl?: () => Promise<string | undefined>): LinkFetcher {
+export function createGotFetcher(getProxyUrl?: () => Promise<string | undefined>, userAgent?: string, guard: NetworkGuard | null = DEFAULT_NETWORK_GUARD): LinkFetcher {
     return async (url, method, timeoutMs) => {
+        guard?.assertTarget(url);
         const proxyUrl = getProxyUrl ? await getProxyUrl() : undefined;
+        const guarded = guard && !proxyUrl ? guardedClientOptions(guard) : {};
         return new Promise<FetchOutcome>((resolve, reject) => {
             let settled = false;
             const hardTimeout = setTimeout(() => {
@@ -196,11 +209,12 @@ export function createGotFetcher(getProxyUrl?: () => Promise<string | undefined>
                 method,
                 proxyUrl,
                 throwHttpErrors: false,
-                followRedirect: true,
-                maxRedirects: 5,
+                followRedirect: false,
                 timeout: { request: timeoutMs },
                 retry: { limit: 0 },
                 https: { rejectUnauthorized: false },
+                ...(userAgent ? { headers: { 'user-agent': userAgent } } : {}),
+                ...guarded,
             });
 
             stream.once('response', (response: { statusCode: number; headers: FetchOutcome['headers'] }) => {

@@ -1,7 +1,10 @@
+import { DEFAULT_USER_AGENT, sanitizeUserAgent } from './crawl/identity.js';
 import { BUSINESS_MODES, type BusinessMode, type Input, type ProxyInput, type RawInput, type StartUrlSource } from './types.js';
 
 export const DEFAULTS = {
     businessMode: 'local-service' as BusinessMode,
+    respectRobotsTxt: true,
+    userAgent: DEFAULT_USER_AGENT,
     maxPagesPerSite: 5,
     checkBrokenLinks: true,
     maxLinksToCheckPerSite: 20,
@@ -55,6 +58,9 @@ export function parseInput(raw: RawInput | null | undefined): Input {
         websites: toStringList(r.websites),
         startUrls: toSources(r.startUrls),
         businessMode: toBusinessMode(r.businessMode),
+        // Only the JSON value false turns enforcement off; anything else keeps robots.txt enforced.
+        respectRobotsTxt: r.respectRobotsTxt !== false,
+        userAgent: sanitizeUserAgent(r.userAgent),
         maxPagesPerSite: clampInt(r.maxPagesPerSite, DEFAULTS.maxPagesPerSite, 1, 15),
         checkBrokenLinks: typeof r.checkBrokenLinks === 'boolean' ? r.checkBrokenLinks : DEFAULTS.checkBrokenLinks,
         maxLinksToCheckPerSite: clampInt(r.maxLinksToCheckPerSite, DEFAULTS.maxLinksToCheckPerSite, 0, 50),

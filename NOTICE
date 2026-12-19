@@ -1,0 +1,27 @@
+Website Opportunity Finder
+
+Copyright notice: pending. The copyright holder(s) of this repository have not
+been confirmed yet. Add a "Copyright <year> <holder>" line here, and only after
+the holder(s) have verified it.
+
+This product is licensed under the Apache License, Version 2.0. See LICENSE.
+
+Third-party components
+----------------------
+
+This project uses third-party software under its own license terms. The source
+repository does not bundle them; npm installs them from the registry.
+
+Required attribution for a redistributed build:
+
+  caniuse-lite (version 1.0.30001828 at the time of writing)
+    Data package used transitively (got-scraping -> header-generator ->
+    browserslist -> caniuse-lite).
+    License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+    License text: node_modules/caniuse-lite/LICENSE
+    Source: https://github.com/browserslist/caniuse-lite
+
+Redistribution of a built container image or any bundle that contains
+node_modules must also include the license texts of every runtime dependency
+(MIT, BSD, ISC and Apache-2.0 licenses require their notices to be preserved).
+Generate that list from the exact versions you ship before publishing an image.

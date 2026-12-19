@@ -7,7 +7,7 @@
  * would be exceeded, and every already-paid row is kept.
  */
 import { Actor, log } from 'apify';
-import { type ProxyConfiguration, RequestList } from 'crawlee';
+import { type ProxyConfiguration, RequestList } from '@crawlee/core';
 
 import { SiteAnalyzer } from './analyzers/siteAnalyzer.js';
 import { parseInput, wantsProxy } from './input.js';
@@ -51,9 +51,14 @@ async function main(): Promise<void> {
 
     const input = parseInput(await Actor.getInput<RawInput>());
     const rawUrls = await collectRawUrls(input);
-    const { targets, invalid, duplicates } = normalizeAndDedupe(rawUrls);
+    const { targets, invalid, duplicates, privateAddresses } = normalizeAndDedupe(rawUrls);
 
     if (invalid.length > 0) log.warning(`Skipping ${invalid.length} invalid URL(s): ${invalid.slice(0, 10).join(', ')}${invalid.length > 10 ? ' ...' : ''}`);
+    if (privateAddresses.length > 0) {
+        log.warning(
+            `Skipping ${privateAddresses.length} private or reserved network address(es), which are never requested: ${privateAddresses.slice(0, 10).join(', ')}${privateAddresses.length > 10 ? ' ...' : ''}`,
+        );
+    }
     if (duplicates.length > 0) log.info(`Skipping ${duplicates.length} duplicate host(s): ${duplicates.slice(0, 10).join(', ')}${duplicates.length > 10 ? ' ...' : ''}`);
 
     if (targets.length === 0) {
@@ -90,6 +95,15 @@ async function main(): Promise<void> {
             `${input.checkBrokenLinks ? `up to ${input.maxLinksToCheckPerSite} link checks` : 'no link checks'}, concurrency ${input.maxConcurrency}.`,
     );
 
+    log.info(
+        input.respectRobotsTxt
+            ? `robots.txt is enforced for every request (product token WebsiteOpportunityFinder). User-Agent: ${input.userAgent}`
+            : `robots.txt is NOT enforced for this run (respectRobotsTxt is false). User-Agent: ${input.userAgent}`,
+    );
+    if (!input.respectRobotsTxt) {
+        log.warning('respectRobotsTxt is false: pages that robots.txt disallows will be requested. Rows record robotsStatus = not-enforced.');
+    }
+
     const analyzer = new SiteAnalyzer({
         maxPagesPerSite: input.maxPagesPerSite,
         checkBrokenLinks: input.checkBrokenLinks,
@@ -97,6 +111,8 @@ async function main(): Promise<void> {
         requestTimeoutSecs: input.requestTimeoutSecs,
         maxConcurrency: input.maxConcurrency,
         businessMode: input.businessMode,
+        respectRobotsTxt: input.respectRobotsTxt,
+        userAgent: input.userAgent,
         proxyConfiguration,
     });
     analyzer.start();

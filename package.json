@@ -16,14 +16,19 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dry-run": "node scripts/dry-run.mjs"
+    "dry-run": "node scripts/dry-run.mjs",
+    "audit:prod": "tsx scripts/audit-prod.ts",
+    "check": "npm run typecheck && npm run build && npm test && npm run dry-run"
   },
   "dependencies": {
+    "@crawlee/cheerio": "^3.18.2",
+    "@crawlee/core": "^3.18.2",
+    "@crawlee/utils": "^3.18.2",
     "apify": "^3.8.0",
     "cheerio": "^1.2.0",
-    "crawlee": "^3.18.2",
     "domhandler": "^5.0.3",
     "got-scraping": "^4.2.2",
+    "http2-wrapper": "^2.2.4",
     "libphonenumber-js": "^1.13.17",
     "tldts": "^7.0.0"
   },
@@ -34,5 +39,21 @@
     "typescript": "~5.9.3",
     "vitest": "^3.2.7"
   },
-  "license": "ISC"
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/erykxarnok/scaling-fortnight.git"
+  },
+  "bugs": {
+    "url": "https://github.com/erykxarnok/scaling-fortnight/issues"
+  },
+  "homepage": "https://github.com/erykxarnok/scaling-fortnight#readme",
+  "keywords": [
+    "apify-actor",
+    "crawlee",
+    "cheerio",
+    "seo-audit",
+    "website-audit",
+    "lead-generation"
+  ]
 }

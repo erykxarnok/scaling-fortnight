@@ -100,6 +100,22 @@
             "prefill": {
                 "useApifyProxy": false
             }
+        },
+        "respectRobotsTxt": {
+            "title": "Respect robots.txt",
+            "type": "boolean",
+            "description": "Recommended: keep this on. When on, every request (pages, redirects, broken-link checks, sitemap and tag-manager files) first checks the site's robots.txt for the product token <b>WebsiteOpportunityFinder</b> and then <code>*</code>. Disallowed sites are reported as not audited; disallowed pages and links are skipped and listed in the output. Turning it off is only appropriate for sites you own or have permission to audit; each row then records <code>robotsStatus = not-enforced</code>.",
+            "default": true,
+            "sectionCaption": "Crawler identity and etiquette",
+            "sectionDescription": "How the crawler identifies itself and whether it follows robots.txt."
+        },
+        "userAgent": {
+            "title": "User-Agent header",
+            "type": "string",
+            "description": "The identifying User-Agent sent with every request. Include a URL or contact address you control, so site operators can reach you. This header does not change which robots.txt rules apply; those always use the product token WebsiteOpportunityFinder.",
+            "editor": "textfield",
+            "default": "WebsiteOpportunityFinder/2.0 (+https://github.com/erykxarnok/scaling-fortnight)",
+            "prefill": "WebsiteOpportunityFinder/2.0 (+https://github.com/erykxarnok/scaling-fortnight)"
         }
     },
     "required": [

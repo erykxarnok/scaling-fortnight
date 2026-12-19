@@ -102,6 +102,9 @@ export function perfectSignals(overrides: Partial<SiteSignals> = {}): SiteSignal
         brokenLinks: [],
         linksChecked: 12,
         analysisNotes: [],
+        robotsStatus: 'allowed',
+        pagesSkippedByRobots: 0,
+        linksSkippedByRobots: 0,
         ...overrides,
     };
 }

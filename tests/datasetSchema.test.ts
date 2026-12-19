@@ -27,9 +27,9 @@ function rows(): DatasetOutput[] {
         const nulls = perfectSignals({ hasRobotsTxt: null, hasSitemapXml: null, robotsBlocksAll: null, sitemapUrl: null, businessName: null, copyrightYear: null, brokenLinksChecked: false });
         out.push(buildDatasetRow(t, nulls, scoreSite(nulls, mode), now, mode));
     }
-    const down = unreachableSignals({ target: t, finalUrl: null, status: null, error: 'DNS lookup failed: domain does not resolve', blocked: false, responseTimeMs: null, httpsFallbackReason: null });
+    const down = unreachableSignals({ target: t, finalUrl: null, status: null, error: 'DNS lookup failed: domain does not resolve', blocked: false, responseTimeMs: null, httpsFallbackReason: null, robotsStatus: 'allowed' });
     out.push(buildDatasetRow(t, down, scoreSite(down), now, 'local-service'));
-    const blocked = unreachableSignals({ target: t, finalUrl: 'https://acme.com/', status: 403, error: 'HTTP 403', blocked: true, responseTimeMs: 120, httpsFallbackReason: null });
+    const blocked = unreachableSignals({ target: t, finalUrl: 'https://acme.com/', status: 403, error: 'HTTP 403', blocked: true, responseTimeMs: 120, httpsFallbackReason: null, robotsStatus: 'allowed' });
     out.push(buildDatasetRow(t, blocked, scoreSite(blocked), now, 'general'));
     return out;
 }

@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { ProxyConfiguration } from 'crawlee';
+import { ProxyConfiguration } from '@crawlee/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { SiteAnalyzer } from '../src/analyzers/siteAnalyzer.js';
@@ -59,7 +59,9 @@ describe('SiteAnalyzer (end-to-end on local servers)', () => {
             '/home': { status: 200, body: fixture('outdated-site.html') },
         });
 
-        analyzer = new SiteAnalyzer({ maxPagesPerSite: 5, checkBrokenLinks: true, maxLinksToCheckPerSite: 20, requestTimeoutSecs: 5, maxConcurrency: 5, now: NOW });
+        // These sites are real servers on 127.0.0.1, reached directly, so the private-network guard is opted out here.
+        // tests/networkGuard.e2e.test.ts covers the guard itself.
+        analyzer = new SiteAnalyzer({ maxPagesPerSite: 5, checkBrokenLinks: true, maxLinksToCheckPerSite: 20, requestTimeoutSecs: 5, maxConcurrency: 5, now: NOW, allowPrivateNetworks: true });
         analyzer.start();
     });
 
@@ -218,7 +220,8 @@ describe('SiteAnalyzer through a virtual-host proxy (real hostnames)', () => {
         // Other hosts were at most link-checked (HEAD), never crawled (GET).
         const foreign = web.requests.filter((r) => /\/\/(home\.cern|blog\.cern\.ch|cern\.ch)\//.test(r.url));
         expect(foreign.length).toBeGreaterThan(0);
-        expect(foreign.every((r) => r.method === 'HEAD')).toBe(true);
+        // robots.txt is read (GET) before any link check on another host; the page-like requests must be HEAD only.
+        expect(foreign.filter((r) => !r.url.endsWith('/robots.txt')).every((r) => r.method === 'HEAD')).toBe(true);
         expect(schemaErrors(row)).toEqual([]);
     });
 

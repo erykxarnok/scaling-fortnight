@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULTS, parseInput, wantsProxy } from '../src/input.js';
+import { DEFAULT_USER_AGENT } from '../src/crawl/identity.js';
 
 describe('parseInput', () => {
     it('applies defaults for empty input', () => {
@@ -36,5 +37,22 @@ describe('parseInput', () => {
         expect(wantsProxy({ useApifyProxy: true })).toBe(true);
         expect(wantsProxy({ proxyUrls: ['http://p:1'] })).toBe(true);
         expect(wantsProxy(undefined)).toBe(false);
+    });
+});
+
+describe('crawler identity and etiquette inputs', () => {
+    it('enforces robots.txt by default; only the JSON value false turns it off', () => {
+        expect(parseInput({}).respectRobotsTxt).toBe(true);
+        expect(parseInput({ respectRobotsTxt: true }).respectRobotsTxt).toBe(true);
+        expect(parseInput({ respectRobotsTxt: false }).respectRobotsTxt).toBe(false);
+        expect(parseInput({ respectRobotsTxt: 'false' }).respectRobotsTxt).toBe(true);
+        expect(parseInput({ respectRobotsTxt: 0 }).respectRobotsTxt).toBe(true);
+    });
+
+    it('identifies the crawler by default and accepts a sanitized custom User-Agent', () => {
+        expect(parseInput({}).userAgent).toBe(DEFAULT_USER_AGENT);
+        expect(parseInput({ userAgent: 'Acme-Audit/2.0 (+https://acme.example/bot)' }).userAgent).toBe('Acme-Audit/2.0 (+https://acme.example/bot)');
+        expect(parseInput({ userAgent: '   ' }).userAgent).toBe(DEFAULT_USER_AGENT);
+        expect(parseInput({ userAgent: 'Bot\r\nX-Evil: 1' }).userAgent).toBe('Bot X-Evil: 1');
     });
 });

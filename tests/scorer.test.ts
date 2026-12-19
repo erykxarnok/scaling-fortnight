@@ -75,7 +75,7 @@ describe('scoreSite basics', () => {
             error: 'DNS lookup failed: domain does not resolve',
             blocked: false,
             responseTimeMs: null,
-            httpsFallbackReason: null,
+            httpsFallbackReason: null, robotsStatus: 'allowed'
         });
         for (const mode of BUSINESS_MODES) {
             const r = scoreSite(s, mode);
@@ -87,7 +87,7 @@ describe('scoreSite basics', () => {
     });
 
     it('does not score bot-blocked homepages (403) as down', () => {
-        const s = unreachableSignals({ target: targetFor('guarded.com'), finalUrl: 'https://guarded.com/', status: 403, error: 'HTTP 403', blocked: true, responseTimeMs: 90, httpsFallbackReason: null });
+        const s = unreachableSignals({ target: targetFor('guarded.com'), finalUrl: 'https://guarded.com/', status: 403, error: 'HTTP 403', blocked: true, responseTimeMs: 90, httpsFallbackReason: null, robotsStatus: 'allowed' });
         const r = scoreSite(s, 'general');
         expect(r).toMatchObject({ opportunityScore: 0, priorityTier: 'Low', recommendedServices: '' });
         expect(r.issues[0]!.code).toBe('ACCESS_BLOCKED');
@@ -306,5 +306,47 @@ describe('buildDatasetRow', () => {
     it('reports brokenLinksCount as null when link checking was disabled', () => {
         const signals = perfectSignals({ brokenLinksChecked: false });
         expect(buildDatasetRow(targetFor('acme.com'), signals, scoreSite(signals), new Date(), 'local-service').brokenLinksCount).toBeNull();
+    });
+});
+
+describe('robots.txt outcomes are reported, never scored', () => {
+    it('a blocked site gets ROBOTS_BLOCKED with zero points and a "Not audited" pitch', () => {
+        const s = unreachableSignals({
+            target: targetFor('blocked.com'),
+            finalUrl: null,
+            status: null,
+            error: 'robots.txt at https://blocked.com disallows this URL for WebsiteOpportunityFinder or *',
+            blocked: false,
+            responseTimeMs: null,
+            httpsFallbackReason: null,
+            robotsStatus: 'blocked',
+        });
+        const r = scoreSite(s, 'general');
+        expect(r).toMatchObject({ opportunityScore: 0, priorityTier: 'Low', recommendedServices: '' });
+        expect(r.issues.map((i) => i.code)).toEqual(['ROBOTS_BLOCKED']);
+        expect(r.pitchSummary).toMatch(/^Not audited: robots\.txt disallows automated access/);
+    });
+
+    it('an unreachable robots.txt is reported as ROBOTS_UNREACHABLE and not scored', () => {
+        const s = unreachableSignals({
+            target: targetFor('flaky.com'),
+            finalUrl: null,
+            status: null,
+            error: 'robots.txt at https://flaky.com could not be fetched (HTTP 503)',
+            blocked: false,
+            responseTimeMs: null,
+            httpsFallbackReason: null,
+            robotsStatus: 'unreachable',
+        });
+        const r = scoreSite(s, 'local-service');
+        expect(r.opportunityScore).toBe(0);
+        expect(r.issues.map((i) => i.code)).toEqual(['ROBOTS_UNREACHABLE']);
+        expect(r.pitchSummary).toMatch(/^Not audited: robots\.txt could not be fetched/);
+    });
+
+    it('robots statuses that allow the audit do not change the score', () => {
+        for (const robotsStatus of ['allowed', 'not-enforced'] as const) {
+            expect(scoreSite(perfectSignals({ robotsStatus }), 'local-service').opportunityScore, robotsStatus).toBe(0);
+        }
     });
 });

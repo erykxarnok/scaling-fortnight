@@ -1,0 +1,11 @@
+{
+  "$comment": "Accepted production advisories. An entry is a documented, time-limited risk decision, not a fix. The CI audit gate fails when an entry expires or when a high or critical advisory has no entry. Remove an entry when its dependency is upgraded.",
+  "exceptions": [
+    {
+      "advisory": "GHSA-c475-qrg2-pj4r",
+      "package": "basic-ftp",
+      "reason": "The only HIGH advisory in the production tree is GHSA-c475-qrg2-pj4r (basic-ftp). It is reached only through apify-client -> proxy-agent -> pac-proxy-agent -> get-uri -> basic-ftp, and only when the process environment configures a PAC proxy whose PAC file is fetched over ftp:. This Actor sets no PAC proxy and accepts only http(s) URLs. NOT exploit-tested and NOT fixed. Accepted until apify and crawlee move to their 4.x releases; remove this entry when that upgrade lands. Two MODERATE advisories in basic-ftp are reported by the gate but do not block it.",
+      "expires": "2027-03-31"
+    }
+  ]
+}

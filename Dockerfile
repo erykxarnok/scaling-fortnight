@@ -2,7 +2,7 @@
 FROM apify/actor-node:22 AS builder
 
 # Print versions of key packages for easier debugging of builds.
-RUN npm ls crawlee apify puppeteer playwright || true
+RUN npm ls @crawlee/core @crawlee/cheerio apify || true
 
 COPY --chown=myuser:myuser package*.json ./
 RUN npm ci --include=dev --audit=false --fund=false

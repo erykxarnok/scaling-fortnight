@@ -6,6 +6,16 @@ Website Opportunity Finder audits each website you give it: the homepage plus up
 
 Every finding comes with **evidence**: the exact URL, the missing element, or the HTTP status. The Actor never guesses at intent or invents problems. It is **HTTP-only** (no headless browser), so it runs in 512 MB–1 GB of memory at a very low compute cost.
 
+This project is licensed under the **Apache License, Version 2.0** (see `LICENSE` and `NOTICE`). Please read [Responsible use and personal data](#responsible-use-and-personal-data) before you run the Actor on a list of websites.
+
+### What's new in this release (open-source readiness)
+
+* **robots.txt is enforced by default.** Every request is checked against the site's robots.txt before it is made, and a disallowed site, page, redirect or link is not requested. See [Crawler etiquette](#crawler-etiquette-robotstxt-and-user-agent).
+* **An identifying User-Agent.** The crawler announces itself with `WebsiteOpportunityFinder/2.0 (+project URL)`, and you can set your own contact URL.
+* **Apache-2.0 licence, with a NOTICE file** for third-party attribution. The GPL-3.0 package that came in through the all-in-one `crawlee` package is removed.
+* **Continuous integration** on every pull request: typecheck, build, tests, offline dry runs, a production dependency audit gate, and a Docker build.
+* **Community files:** security policy, contributing guide, code of conduct, issue and pull request templates, code owners and Dependabot.
+
 ### What's new in V2
 
 * **Strict host isolation.** `info.cern.ch` is never mixed up with `home.cern` or `blog.cern.ch`. Only `host` and `www.host` count as the same site, and every row reports its `hostname`, `rootDomain` and `domain`.
@@ -54,7 +64,7 @@ Every finding comes with **evidence**: the exact URL, the missing element, or th
 | **Live chat** | `hasLiveChat`, `chatProviders`: HubSpot Conversations, Intercom, Drift, Crisp, Tawk.to, LiveChat, Zendesk, Tidio, Podium, Birdeye, Olark, Freshchat, Gorgias, WhatsApp, Messenger, LeadConnector, Qualified and more. |
 | **Paid ads** | `isRunningAds`, `adPixels`: Google Ads, Meta Pixel, TikTok Pixel, LinkedIn Insight Tag, Microsoft Ads (UET), Pinterest Tag, Snap, X and Reddit pixels. They are found in page scripts **and** inside the published Google Tag Manager container. |
 | **Analytics** | `hasAnalytics`, `analyticsProviders`: GA4, Google Tag Manager, Universal Analytics, Microsoft Clarity, Hotjar, HubSpot, Plausible, Matomo, Fathom, Adobe, Segment, Mixpanel, Heap, Amplitude, PostHog. |
-| **Technical SEO** | `hasTitle`, `hasMetaDescription`, `hasH1`, `hasOpenGraph`, `hasFavicon`, `hasCanonicalTag`, `homepageNoindex`, `hasRobotsTxt`, `hasSitemapXml` (true if `/sitemap.xml` is a real sitemap **or** `robots.txt` declares `Sitemap:`), `sitemapUrl`, `robotsBlocksAll`, `htmlSizeKb`, `imagesTotal`, `imagesMissingAlt`. |
+| **Technical SEO** | `hasTitle`, `hasMetaDescription`, `hasH1`, `hasOpenGraph`, `hasFavicon`, `hasCanonicalTag`, `homepageNoindex`, `hasRobotsTxt`, `hasSitemapXml` (true if `/sitemap.xml` is a real sitemap **or** `robots.txt` declares `Sitemap:`), `sitemapUrl`, `robotsBlocksAll` (the homepage is disallowed for `*`), `robotsStatus`, `pagesSkippedByRobots`, `linksSkippedByRobots`, `htmlSizeKb`, `imagesTotal`, `imagesMissingAlt`. |
 | **Broken links** | `brokenLinksCount`, plus `brokenLinks[]` entries of `{ url, status, foundOnPage }` for 404, 410, 5xx, DNS failures and refused connections. |
 | **Platform & stack** | `detectedPlatform`: WordPress, Wix, Squarespace, Shopify, Webflow, HubSpot CMS, Framer, Duda, GoDaddy, Weebly, Carrd, Ghost, BigCommerce, Magento, Joomla, Drupal, Craft CMS, Next.js, Nuxt, Gatsby or `Custom/Unknown`. The generator tag and response headers win over markup hints. `techStack` lists hosting, CDN and framework hints (Cloudflare, Vercel, Netlify, WP Engine, Nginx, PHP, jQuery, Elementor…). |
 | **Freshness** | `copyrightYear`, `outdatedCopyright` (older than current year − 2). |
@@ -67,13 +77,57 @@ The crawl is locked to the **exact host of the final homepage**: `example.com` a
 
 1. The homepage. A bare domain is tried as `https://` first. If DNS fails the Actor tries `www.`, and if HTTPS fails it tries `http://`.
 2. Then up to `maxPagesPerSite − 1` same-host pages linked from the homepage, picked in rotation: **Contact → Quote / Demo / Pricing → Booking → Services → About**.
-3. **In parallel**, once the homepage is parsed: `robots.txt`, `sitemap.xml` and the GTM container (5 s timeout each), plus the homepage broken-link checks (6 s timeout each).
+3. **robots.txt is read first.** Every later request (the sitemap, the tag manager container, redirects and link checks) is checked against it. Once the homepage is parsed, `sitemap.xml` and the GTM container are fetched in parallel (5 s timeout each), and the homepage's broken-link checks run (6 s timeout each).
 
 ### Broken-link checking that doesn't cry wolf
 
 * Each link gets a fast `HEAD` request first. Anything that isn't a clean 2xx/3xx is **re-verified with `GET`**.
 * Links are only reported on hard evidence: **404, 410, 5xx, DNS failure or connection refused**. 401, 403, 429, 999, Cloudflare challenges and timeouts are never reported as broken.
 * Social and review sites that block bots (Facebook, Instagram, LinkedIn, X, TikTok, YouTube, Yelp, Google…) are skipped. Internal links go first, and the total is capped by `maxLinksToCheckPerSite`.
+
+---
+
+## Crawler etiquette: robots.txt and User-Agent
+
+The Actor is designed to be a polite crawler that announces who it is. Both behaviours are on by default.
+
+* **Every request is checked first.** That covers the homepage, the `www.` and HTTP fallbacks, each internal page, each redirect hop, each broken-link check, `sitemap.xml` and the tag manager container. A request that robots.txt forbids is never made.
+* **Rules are matched for the product token `WebsiteOpportunityFinder`**, falling back to the `*` group, as RFC 9309 describes. A group written for our token replaces the `*` group for us. Site operators can target the crawler by name:
+
+  ```
+  User-agent: WebsiteOpportunityFinder
+  Disallow: /
+  ```
+
+* **Redirects are checked hop by hop.** The HTTP client never follows a redirect on its own. Each target is checked before it is requested, so a redirect into a forbidden path is never requested. Redirect chains are capped at five hops.
+* **Status handling follows RFC 9309 section 2.3.1.** A 404 or 410 means there are no restrictions, and so does any other 4xx such as 401 or 403, where the site's own response then decides. A 429 is treated as a server problem, which is stricter than the RFC. robots.txt is read once per host per run.
+* **The User-Agent identifies the crawler.** The default is `WebsiteOpportunityFinder/2.0 (+https://github.com/erykxarnok/scaling-fortnight)`. Set `userAgent` to a value with a URL or contact address you control. It is sanitized to printable ASCII. Changing it does not change which robots.txt rules apply, because those always use the product token.
+* **Turning enforcement off** (`respectRobotsTxt: false`) audits disallowed sites anyway. Every row then records `robotsStatus = not-enforced`, and the run logs a warning. Use it only for sites you own or are permitted to audit.
+* **Private networks are never requested.** See [Network safety](#network-safety-private-addresses).
+* **Not implemented yet:** `Crawl-delay` is not honoured. Request volume is bounded per site and by `maxConcurrency`. See Limitations for the browser-like headers that remain.
+
+### Network safety: private addresses
+
+The Actor only requests public internet addresses. That matters because the URLs it fetches come from its input and from the pages it reads, and a hostile page could otherwise point it at internal services.
+
+* **Input.** Loopback, private, link-local (including the cloud metadata address `169.254.169.254`) and other reserved IP addresses, and `localhost` names, are skipped with a warning. They are never requested and never charged. Encoded forms such as `http://2130706433/` (decimal) or `http://[::ffff:127.0.0.1]/` are recognized.
+* **Every request.** The same check runs before each request: pages, every redirect hop, broken-link checks, robots.txt, `sitemap.xml` and the tag manager container. A redirect or a link to a private address is never followed.
+* **DNS, at connection time (no proxy).** Every address a hostname resolves to is checked when the connection is opened, including for the TLS protocol negotiation that precedes https requests. A name that resolves to a private address, or that changes its answer between lookups (DNS rebinding), is refused before a socket is opened. If any address in the answer is private, the name is refused.
+* **With a proxy**, the proxy resolves hostnames in its own network, so only the IP-literal and `localhost` checks apply. Names that resolve to private addresses are then the proxy's responsibility.
+
+A website whose hostname resolves to a private address gets a row with the issue `PRIVATE_ADDRESS`, a score of **0** and the pitch "Not audited". It is charged like other not-audited rows. The blocked ranges are listed in `src/crawl/networkGuard.ts`, and include IPv4 and IPv6 private, loopback, link-local, carrier-grade NAT, documentation, benchmarking, multicast and reserved ranges, plus IPv4 addresses embedded in IPv6 (mapped, NAT64 and 6to4).
+
+Every row records what robots.txt decided, in `robotsStatus`:
+
+| `robotsStatus` | Meaning | Audited? | Score |
+| --- | --- | --- | --- |
+| `allowed` | robots.txt allows the homepage, or there is no robots.txt | yes | scored |
+| `blocked` | robots.txt disallows the homepage | no | 0, issue `ROBOTS_BLOCKED` |
+| `unreachable` | robots.txt returned a server error (5xx or 429), timed out, or its redirects looped | no | 0, issue `ROBOTS_UNREACHABLE` |
+| `host-unreachable` | the host refused the connection, did not resolve, or failed the TLS handshake | the request reports the real error | scored as unreachable (+35) |
+| `not-enforced` | `respectRobotsTxt` is `false` | yes | scored |
+
+**Disallowed pages are skipped, not failed.** Internal pages that robots.txt forbids are never requested and are counted in `pagesSkippedByRobots`. Links it forbids are not checked and are counted in `linksSkippedByRobots`. Absence-based findings such as "no contact form" then cover only the pages that were analyzed, and `analysisNotes` says so.
 
 ---
 
@@ -99,7 +153,7 @@ The score is deterministic and transparent. Each point comes from an `issues[]` 
 | Homepage slower than 3 s | +10 | +15 | +10 | +10 |
 | Footer © older than current year − 2 | +10 | +5 | +5 | +10 |
 | Homepage set to `noindex` | +10 | +10 | +10 | +10 |
-| `robots.txt` blocks all crawlers | +10 | +10 | +10 | +10 |
+| `robots.txt` disallows the homepage for all crawlers (only reachable with `respectRobotsTxt` set to `false`, because otherwise the site is not audited) | +10 | +10 | +10 | +10 |
 | Missing `<title>` / meta description / `<h1>` (each) | +5 | +5 | +5 | +5 |
 | … capped at | +10 | +15 | +10 | +10 |
 | No LocalBusiness schema | +10 | — | — | — |
@@ -127,7 +181,7 @@ The issue's evidence names the pixels and the gaps.
 | 40–69 | **Medium** |
 | 0–39 | **Low** |
 
-**Unknowns are never scored.** A `robots.txt` or `sitemap.xml` that timed out or was blocked is reported as `null`, not `false`. Unreachable sites score +35 for that finding only. Sites that block bots (homepage returns 401, 403 or 429) are labeled `ACCESS_BLOCKED` and scored **0**; they are never reported as down.
+**Unknowns are never scored.** A `robots.txt` or `sitemap.xml` that timed out or was blocked is reported as `null`, not `false`. Unreachable sites score +35 for that finding only. Sites that block bots (homepage returns 401, 403 or 429) are labeled `ACCESS_BLOCKED` and scored **0**; they are never reported as down. Sites that robots.txt forbids, or whose robots.txt cannot be fetched, are labeled `ROBOTS_BLOCKED` or `ROBOTS_UNREACHABLE`, are not audited, and score **0**. Sites on private or reserved addresses are labeled `PRIVATE_ADDRESS`, are not audited, and score **0**.
 
 ### Recommended services
 
@@ -171,6 +225,8 @@ Example `pitchSummary` values:
 | `requestTimeoutSecs` | integer 5–60 | `15` | Page request timeout. Side checks use at most 5 s and link checks at most 6 s. |
 | `maxConcurrency` | integer 1–30 | `10` | Websites analyzed in parallel. |
 | `proxyConfiguration` | proxy | `{ "useApifyProxy": false }` | Optional Apify Proxy or custom proxies for sites that block datacenter IPs. Applies to every request, including side checks. |
+| `respectRobotsTxt` | boolean | `true` | Enforce robots.txt for every request. Set it to `false` only for sites you own or are permitted to audit. Each row then records `robotsStatus = not-enforced`. Only the JSON value `false` turns enforcement off. |
+| `userAgent` | string | `WebsiteOpportunityFinder/2.0 (+https://github.com/erykxarnok/scaling-fortnight)` | The identifying User-Agent header. Include a URL or contact address you control. It does not change which robots.txt rules apply. |
 
 ```json
 {
@@ -181,7 +237,9 @@ Example `pitchSummary` values:
     "maxLinksToCheckPerSite": 20,
     "requestTimeoutSecs": 15,
     "maxConcurrency": 10,
-    "proxyConfiguration": { "useApifyProxy": false }
+    "proxyConfiguration": { "useApifyProxy": false },
+    "respectRobotsTxt": true,
+    "userAgent": "AgencyAudit-Bot/1.0 (+https://example.org/bot; audits@example.org)"
 }
 ```
 
@@ -195,7 +253,7 @@ The Apify Console has five views:
 | --- | --- |
 | **Opportunities overview** | domain, businessName, opportunityScore, priorityTier, isRunningAds, recommendedServices, pitchSummary, contactEmails, contactPhones, detectedPlatform, topIssues |
 | **Lead & contact details** | businessName, domain, businessCategory, businessAddress, contactEmails, contactPhones, the six social URLs, bookingProviders, chatProviders, adPixels, analyticsProviders |
-| **Technical & SEO audit** | domain, isReachable, httpStatus, usesHttps, hasHsts, hasMobileViewport, responseTimeMs, htmlSizeKb, hasRobotsTxt, hasSitemapXml, hasSchemaMarkup, hasCanonicalTag, imagesMissingAlt, brokenLinksCount, outdatedCopyright, copyrightYear, detectedPlatform |
+| **Technical & SEO audit** | domain, isReachable, httpStatus, usesHttps, hasHsts, hasMobileViewport, responseTimeMs, htmlSizeKb, robotsStatus, hasRobotsTxt, hasSitemapXml, hasSchemaMarkup, hasCanonicalTag, imagesMissingAlt, brokenLinksCount, pagesSkippedByRobots, linksSkippedByRobots, outdatedCopyright, copyrightYear, detectedPlatform |
 | **Issues & evidence** | One line per scored finding, with its evidence |
 | **Broken links** | One line per broken link, with its status and the page it was found on |
 
@@ -268,6 +326,9 @@ Example row (`local-service` mode, from the project's end-to-end test of a ficti
     "copyrightYear": 2026,
     "detectedPlatform": "Custom/Unknown",
     "techStack": "Nginx, PHP",
+    "robotsStatus": "allowed",
+    "pagesSkippedByRobots": 0,
+    "linksSkippedByRobots": 0,
     "pagesAnalyzed": 4,
     "analyzedAt": "2026-11-26T12:00:00.000Z",
     "analysisNotes": "",
@@ -304,10 +365,16 @@ Example row (`local-service` mode, from the project's end-to-end test of a ficti
 
 Example: 1,000 websites cost **$20**, plus a small platform start fee.
 
+Sites that robots.txt disallows, or whose robots.txt cannot be fetched, are returned as rows and are charged, as blocked sites are. The row tells you why the site was not audited.
+
 ---
 
 ## Limitations (please read)
 
+* **Private networks behind a proxy.** With a proxy, hostnames are resolved by the proxy, so a name that resolves to a private address in the proxy's network is not refused by the Actor (IP literals and `localhost` still are). Without a proxy, every resolved address is checked. See Network safety.
+* **Auditing an intranet is not supported.** Private addresses are always refused. There is no input to allow them.
+* **Browser-like headers remain.** The HTTP client still sends browser-like secondary headers and a browser-like TLS profile alongside the identifying User-Agent. The User-Agent is what identifies the crawler.
+* **Crawl-delay is not honoured.** See Crawler etiquette.
 * **No JavaScript execution.** Everything is read from server-rendered HTML and HTTP headers. Forms, chat bubbles, booking widgets and pixels that a site injects only with client-side JavaScript may be missed. Rows where this is likely carry a note in `analysisNotes`.
 * **Ad pixels.** Pixels written in the page and those configured in the published **Google Tag Manager** container are detected. Pixels loaded through other tag managers, server-side tagging, or a GTM container that can't be downloaded are invisible; the latter gets an `analysisNotes` entry. Because of this, `isRunningAds = false` means "no pixel observed", not "proven not advertising". The `NO_AD_PIXELS` issue is never raised while GTM could be hiding pixels.
 * **HubSpot CMS vs. HubSpot tracking.** A site is only labeled `HubSpot CMS` on CMS evidence (`X-HS-*` headers, a HubSpot generator tag or HubSpot template markup). The HubSpot tracking script alone, which many WordPress sites embed, is reported under `analyticsProviders` instead.
@@ -319,6 +386,31 @@ Example: 1,000 websites cost **$20**, plus a small platform start fee.
 
 ---
 
+## Responsible use and personal data
+
+**Who this is for.** Use the Actor to audit websites that you own, or that you are permitted to audit, for a purpose you can explain. Do not use it to collect personal data for purposes the people concerned would not expect.
+
+**What you are responsible for**
+
+* Keep `respectRobotsTxt` on, unless the sites are yours or you have written permission to audit them.
+* Keep concurrency at a level that does not burden the sites you audit. A single site gets at most `maxPagesPerSite` page requests plus up to `maxLinksToCheckPerSite` link checks.
+* Give the User-Agent a contact address you control, so that an operator who wants to reach you can.
+* Check what your jurisdiction requires before you contact anyone. Data-protection law (for example the EU and UK GDPR) and the rules on unsolicited email (for example in the UK, the EU, the US and Canada) can apply to the emails and phone numbers the Actor collects. This section gives information, not legal advice.
+
+**What the Actor collects.** From the pages a website publishes, the Actor extracts business names, addresses, email addresses, phone numbers, social profile URLs and the marketing tools a site uses. An email address or phone number can belong to an individual, for example a named mailbox on a small business site. The Actor does not log in, does not send cookies, and does not read pages behind a login.
+
+**What the Actor stores.** The dataset holds the extracted fields and the URLs of the pages that were analyzed. It does not store raw HTML. You control how long datasets are kept on the platform, so delete the ones you no longer need.
+
+**What you should do with the output**
+
+* Keep a suppression list, and honour objections and unsubscribe requests.
+* Record the purpose and the lawful basis for each contact campaign, and keep the URL each contact came from.
+* Do not combine the output with other personal data to build profiles of people.
+
+**Known limits.** The Actor has no per-address suppression yet, and it cannot tell a business mailbox from a person's mailbox. Review contact lists before you use them.
+
+---
+
 ## Local development
 
 ```bash
@@ -327,6 +419,8 @@ npm run typecheck     # tsc --noEmit (strict), src + tests
 npm test              # Vitest: unit tests + end-to-end tests on local servers and a virtual-host proxy (no internet needed)
 npm run build         # compile to dist/
 npm run dry-run       # run the COMPILED Actor offline against realistic mock sites and validate every row
+npm run check         # typecheck, build, tests and the dry run, in one command
+npm run audit:prod    # production dependency gate: fails on unaccepted high or critical advisories (see security/)
 node scripts/dry-run.mjs --ppe-budget 2          # simulate a $2 Pay-Per-Event limit (local price: $1/event)
 node scripts/dry-run.mjs --mode ecommerce        # score the same sites in another businessMode
 npm run start:prod    # run dist/main.js with storage/key_value_stores/default/INPUT.json
@@ -340,7 +434,11 @@ src/main.ts                    entrypoint: input, host dedupe, concurrency, PPE 
 src/input.ts                   input validation & defaults (incl. businessMode)
 src/types.ts                   strict interfaces (Input, PageSignals, SiteSignals, Issue, DatasetOutput)
 src/utils/url.ts               normalization, exact-host scope, priority page selection
-src/utils/http.ts              capped, proxy-aware GET for side fetches
+src/crawl/identity.ts          the User-Agent and the robots.txt product token
+src/crawl/robots.ts            robots.txt policy: RFC 9309 states, one fetch per origin, request gate
+src/crawl/networkGuard.ts      private-network guard: blocked ranges, target check, guarded DNS lookup
+src/utils/http.ts              one-request GET with proxy and User-Agent; redirect chains walked hop by hop
+src/utils/errors.ts            shared, human-readable network error reasons
 src/analyzers/signatures.ts    platform / tech / chat / booking / form / analytics / ad-pixel fingerprints
 src/analyzers/detectors.ts     pure page detectors (SEO, forms, images, copyright, platform, links)
 src/analyzers/contacts.ts      emails, phones (libphonenumber), social profiles
@@ -351,5 +449,36 @@ src/analyzers/aggregate.ts     page → site aggregation and the flat dataset ro
 src/analyzers/scorer.ts        per-mode weights, WASTED_AD_SPEND, recommended services, pitch
 src/analyzers/siteAnalyzer.ts  shared CheerioCrawler orchestration with parallel side checks
 scripts/dry-run.mjs            offline end-to-end dry run of the compiled Actor
+scripts/audit-prod.ts          production dependency audit gate (npm audit + accepted exceptions)
+security/audit-exceptions.json accepted, time-limited advisory decisions (not fixes)
 tests/                         Vitest suites, realistic HTML fixtures, virtual-host mock proxy
+.github/                       CI workflow, Dependabot, issue and pull request templates, CODEOWNERS
 ```
+
+---
+
+## Continuous integration
+
+The workflow in `.github/workflows/ci.yml` runs on every pull request and every push to `main`:
+
+| Job | What it does |
+| --- | --- |
+| `verify` | `npm ci`, strict typecheck, production build, all tests, the offline dry run, and the dry run with a Pay-Per-Event budget |
+| `audit` | `npm run audit:prod`: fails on a high or critical production advisory that has no accepted, unexpired exception |
+| `docker` | `docker build` of the Actor image (not pushed) |
+
+The audit gate is a decision record, not a security claim. Its accepted exceptions are listed in `security/audit-exceptions.json` with a reason and an expiry date, and the gate prints them on every run.
+
+---
+
+## License
+
+Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Contributions are accepted under the same licence (see [CONTRIBUTING.md](CONTRIBUTING.md)). The copyright holder line in NOTICE is pending confirmation.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability privately. The private-network protection is described under [Network safety](#network-safety-private-addresses).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).

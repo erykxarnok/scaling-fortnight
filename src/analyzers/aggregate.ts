@@ -2,7 +2,7 @@
  * Turns per-page signals into one site-level record and flattens it into the CSV-friendly dataset row.
  * Pure functions; exported for unit tests.
  */
-import type { BrokenLink, BusinessMode, DatasetOutput, PageSignals, ScoreResult, SiteFilesResult, SiteSignals, SiteTarget } from '../types.js';
+import type { BrokenLink, BusinessMode, DatasetOutput, PageSignals, RobotsStatus, ScoreResult, SiteFilesResult, SiteSignals, SiteTarget } from '../types.js';
 import { getRootDomain, hostKey } from '../utils/url.js';
 import { pickSocialProfiles, rankEmails, rankPhones } from './contacts.js';
 import { AD_PIXELS } from './signatures.js';
@@ -23,6 +23,9 @@ export interface AggregateInput {
     currentYear: number;
     siteFiles: SiteFilesResult;
     failedPages?: number;
+    robotsStatus: RobotsStatus;
+    pagesSkippedByRobots: number;
+    linksSkippedByRobots: number;
 }
 
 export function aggregateSignals(input: AggregateInput): SiteSignals {
@@ -74,6 +77,11 @@ export function aggregateSignals(input: AggregateInput): SiteSignals {
     const finalHost = hostKey(finalUrl);
     if (finalHost !== input.target.domain) analysisNotes.push(`Input host ${input.target.domain} redirects to ${finalHost}; ${finalHost} was analyzed.`);
     if (input.failedPages) analysisNotes.push(`${input.failedPages} internal page(s) could not be fetched.`);
+    if (input.pagesSkippedByRobots > 0) {
+        analysisNotes.push(`${input.pagesSkippedByRobots} internal page(s) were skipped because robots.txt disallows them; findings about missing pages only cover the pages that were analyzed.`);
+    }
+    if (input.linksSkippedByRobots > 0) analysisNotes.push(`${input.linksSkippedByRobots} link(s) were not checked because robots.txt disallows them.`);
+    if (input.robotsStatus === 'not-enforced') analysisNotes.push('robots.txt was not enforced for this run (respectRobotsTxt is false).');
     if (siteFiles.hasRobotsTxt === null || siteFiles.hasSitemapXml === null) analysisNotes.push('robots.txt / sitemap.xml could not be fully checked (timeout or access denied).');
     if (usesGtm && !siteFiles.gtmInspected) analysisNotes.push('Google Tag Manager container could not be inspected; ad pixels loaded only through GTM may be missing.');
 
@@ -143,6 +151,9 @@ export function aggregateSignals(input: AggregateInput): SiteSignals {
         brokenLinksChecked: input.brokenLinksChecked,
         brokenLinks: input.brokenLinks,
         linksChecked: input.linksChecked,
+        robotsStatus: input.robotsStatus,
+        pagesSkippedByRobots: input.pagesSkippedByRobots,
+        linksSkippedByRobots: input.linksSkippedByRobots,
         analysisNotes,
     };
 }
@@ -156,6 +167,9 @@ export function unreachableSignals(input: {
     blocked: boolean;
     responseTimeMs: number | null;
     httpsFallbackReason: string | null;
+    robotsStatus: RobotsStatus;
+    /** The homepage was refused because its host is a private or reserved network address. */
+    privateAddress?: boolean;
 }): SiteSignals {
     const url = input.finalUrl ?? input.target.startUrl;
     let hostname = input.target.hostname;
@@ -167,6 +181,7 @@ export function unreachableSignals(input: {
     return {
         isReachable: false,
         accessBlocked: input.blocked,
+        privateAddressBlocked: input.privateAddress ?? false,
         httpStatus: input.status,
         finalUrl: input.finalUrl,
         hostname,
@@ -230,6 +245,9 @@ export function unreachableSignals(input: {
         brokenLinksChecked: false,
         brokenLinks: [],
         linksChecked: 0,
+        robotsStatus: input.robotsStatus,
+        pagesSkippedByRobots: 0,
+        linksSkippedByRobots: 0,
         analysisNotes: [],
     };
 }
@@ -306,6 +324,9 @@ export function buildDatasetRow(target: SiteTarget, signals: SiteSignals, score:
         pagesAnalyzed: signals.pagesAnalyzed,
         analyzedAt: analyzedAt.toISOString(),
         analysisNotes: signals.analysisNotes.join(' '),
+        robotsStatus: signals.robotsStatus,
+        pagesSkippedByRobots: signals.pagesSkippedByRobots,
+        linksSkippedByRobots: signals.linksSkippedByRobots,
         issues: score.issues,
         brokenLinks: signals.brokenLinks,
         analyzedPages: signals.analyzedPageUrls,
