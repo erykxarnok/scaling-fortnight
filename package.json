@@ -21,7 +21,7 @@
     "check": "npm run typecheck && npm run build && npm test && npm run dry-run"
   },
   "dependencies": {
-    "@crawlee/cheerio": "^3.18.2",
+    "@crawlee/cheerio": "^4.0.1",
     "@crawlee/core": "^3.18.2",
     "@crawlee/utils": "^3.18.2",
     "apify": "^3.8.0",
