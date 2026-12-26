@@ -1,5 +1,5 @@
 # ---- Build stage: compile TypeScript with dev dependencies ----
-FROM apify/actor-node:22 AS builder
+FROM apify/actor-node:24 AS builder
 
 # Print versions of key packages for easier debugging of builds.
 RUN npm ls @crawlee/core @crawlee/cheerio apify || true
@@ -11,7 +11,7 @@ COPY --chown=myuser:myuser . ./
 RUN npm run build
 
 # ---- Runtime stage: production dependencies + compiled JS only ----
-FROM apify/actor-node:22
+FROM apify/actor-node:24
 
 COPY --chown=myuser:myuser package*.json ./
 RUN npm --quiet set progress=false \
